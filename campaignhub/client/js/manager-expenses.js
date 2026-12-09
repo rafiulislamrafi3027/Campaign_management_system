@@ -31,6 +31,8 @@ async function load() {
   }
 }
 
+onSearch(render);
+
 function render() {
   renderSummary();
   const c = campaigns.find((x) => x._id === current);
@@ -43,14 +45,19 @@ function render() {
   $("meter").innerHTML = budgetMeter(c);
   $("cats").innerHTML = categoryBars(c.byCategory);
 
-  const list = expenses.filter((e) => e.campaign === c._id);
-  $("listHint").textContent = `${list.length} entr${list.length === 1 ? "y" : "ies"} · total ${formatMoney(c.spent)}`;
+  const all = expenses.filter((e) => e.campaign === c._id);
+  const list = all.filter((e) => searchMatch(e.title, e.category, e.vendor, e.note));
+  $("listHint").textContent = `${all.length} entr${all.length === 1 ? "y" : "ies"} · total ${formatMoney(c.spent)}`;
+  if (!list.length && searchText()) {
+    $("list").innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     $("list").innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>No expenses yet</h3>
         <p>Log each payment with a receipt so the Admin can see where the money went.</p>
-        ${c.canEdit ? `<button class="btn btn-primary-grad" onclick="openForm()">${META_ICONS.plus}Add expense</button>` : ""}
+        ${c.canEdit ? `<button class="btn btn-primary" onclick="openForm()">${META_ICONS.plus}Add expense</button>` : ""}
       </div>`;
     return;
   }
@@ -62,7 +69,7 @@ function render() {
         <div>
           <strong>${esc(e.title)}</strong>
           <small>${esc(e.category)} · ${formatDate(e.date)}${e.vendor ? " · " + esc(e.vendor) : ""}
-            ${e.receipt && e.receipt.url ? ` · <a class="receipt-link" href="${esc(e.receipt.url)}" target="_blank" rel="noopener">${NAV_ICONS.file}Receipt</a>` : ` · <span style="color:#fcd34d">No receipt</span>`}</small>
+            ${e.receipt && e.receipt.url ? ` · <a class="receipt-link" href="${esc(e.receipt.url)}" target="_blank" rel="noopener">${NAV_ICONS.file}Receipt</a>` : ` · <span style="color:#b45309">No receipt</span>`}</small>
           ${e.note ? `<small>${esc(e.note)}</small>` : ""}
         </div>
         <div class="exp-amt">${e.receipt && e.receipt.url && (e.receipt.type || "").startsWith("image/") ? `<a href="${esc(e.receipt.url)}" target="_blank" rel="noopener"><img class="receipt-thumb" src="${esc(e.receipt.url)}" alt="Receipt" /></a>` : ""}${formatMoney(e.amount)}</div>
@@ -84,7 +91,7 @@ function renderSummary() {
       <div class="empty-box">${ICONS.inbox}
         <h3>No approved campaigns yet</h3>
         <p>You can log expenses once the Admin approves a campaign.</p>
-        <a class="btn btn-primary-grad" href="/manager/campaigns.html">Go to My Campaigns</a>
+        <a class="btn btn-primary" href="/manager/campaigns.html">Go to My Campaigns</a>
       </div>`;
     return;
   }
@@ -187,7 +194,7 @@ function openForm(existing = null) {
       <div id="xMsg" class="msg"></div>
       <div class="modal-actions">
         <button type="button" class="btn btn-light" data-close>Cancel</button>
-        <button type="submit" class="btn btn-primary-grad" id="xSave">${existing ? "Save changes" : META_ICONS.plus + "Add expense"}</button>
+        <button type="submit" class="btn btn-primary" id="xSave">${existing ? "Save changes" : META_ICONS.plus + "Add expense"}</button>
       </div>
     </form>`,
     { wide: true }
@@ -205,7 +212,7 @@ function openForm(existing = null) {
     const status = rate > 100 ? "exceeded" : rate >= 80 ? "warning" : "ok";
     previewEl.className = `exp-preview ${status}`;
     previewEl.innerHTML = amt
-      ? `After this: <b>${formatMoney(spent)}</b> of ${formatMoney(c.budget)} used (<b>${rate}%</b>)${status === "exceeded" ? ` — ⚠ this goes <b>${formatMoney(spent - c.budget)}</b> over the budget` : status === "warning" ? " — close to the limit" : ""}`
+      ? `After this: <b>${formatMoney(spent)}</b> of ${formatMoney(c.budget)} used (<b>${rate}%</b>)${status === "exceeded" ? ` - ⚠ this goes <b>${formatMoney(spent - c.budget)}</b> over the budget` : status === "warning" ? " - close to the limit" : ""}`
       : `Budget: ${formatMoney(c.budget)} · already spent ${formatMoney(c.spent - (existing ? existing.amount : 0))}`;
   }
   amountEl.addEventListener("input", preview);
@@ -264,10 +271,10 @@ function openForm(existing = null) {
       preview();
       note.className = missing.length ? "scan-note warn" : "scan-note";
       note.innerHTML = missing.length
-        ? `✨ AI filled what it could read. Please fill the <b>yellow</b> field${missing.length > 1 ? "s" : ""} (${missing.join(", ")}) and check everything before saving.`
-        : `✨ AI filled the form from the receipt in ${(data.tookMs / 1000).toFixed(1)}s. Please check the values before saving.`;
+        ? `AI filled what it could read. Please fill the <b>yellow</b> field${missing.length > 1 ? "s" : ""} (${missing.join(", ")}) and check everything before saving.`
+        : `AI filled the form from the receipt in ${(data.tookMs / 1000).toFixed(1)}s. Please check the values before saving.`;
     } catch (err) {
-      note.innerHTML = aiErrorBox(err.message, "You can type the expense details yourself — the receipt will still be attached.");
+      note.innerHTML = aiErrorBox(err.message, "You can type the expense details yourself - the receipt will still be attached.");
       note.className = "";
       note.querySelector("[data-retry]")?.addEventListener("click", () => btn.click());
     } finally {

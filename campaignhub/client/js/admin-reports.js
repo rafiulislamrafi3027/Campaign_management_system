@@ -1,4 +1,4 @@
-// Admin Reports (Req 4.4, 16, 22) — view, export to CSV, print / save as PDF
+// Admin Reports (Req 4.4, 16, 22) - view, export to CSV, print / save as PDF
 const admin = requireRole("admin");
 if (admin) {
   fillUserChip(admin);
@@ -34,8 +34,8 @@ function countBars(obj, labels = {}) {
   const max = entries[0][1];
   return `<div class="cat-bars">${entries
     .map(([k, v], i) => `<div class="cat-row" style="animation-delay:${i * 60}ms">
-        <span class="cat-name"><i style="background:${CATEGORY_COLORS[k] || "#8b5cf6"}"></i>${esc(labels[k] || k)}</span>
-        <span class="cat-track"><b style="width:${(v / max) * 100}%;background:${CATEGORY_COLORS[k] || "#8b5cf6"}"></b></span>
+        <span class="cat-name"><i style="background:${CATEGORY_COLORS[k] || "#4f6bd8"}"></i>${esc(labels[k] || k)}</span>
+        <span class="cat-track"><b style="width:${(v / max) * 100}%;background:${CATEGORY_COLORS[k] || "#4f6bd8"}"></b></span>
         <span class="cat-val">${v}</span></div>`)
     .join("")}</div>`;
 }
@@ -61,9 +61,9 @@ function render() {
     <div class="fin-row"><span>${label}</span><div class="fin-track"><b style="width:${(v / max) * 100}%;background:${color}"></b></div><strong>${formatMoney(v)}</strong></div>
     ${note ? `<p class="fin-note">${note}</p>` : ""}`;
   $("finance").innerHTML =
-    bar("Requested", f.requested, "#8b5cf6") +
-    bar("Approved", f.approved, "#22d3ee", f.requested ? `${pct(f.approved, f.requested)}% of the requested budget was approved` : "") +
-    bar("Spent", f.spent, f.spent > f.approved ? "#f87171" : "#34d399", f.approved ? `${pct(f.spent, f.approved)}% of the approved budget is spent · ${formatMoney(Math.max(f.approved - f.spent, 0))} left` : "");
+    bar("Requested", f.requested, "#9DB8A2") +
+    bar("Approved", f.approved, "#2E6B47", f.requested ? `${pct(f.approved, f.requested)}% of the requested budget was approved` : "") +
+    bar("Spent", f.spent, f.spent > f.approved ? "#dc2626" : "#2f9e57", f.approved ? `${pct(f.spent, f.approved)}% of the approved budget is spent · ${formatMoney(Math.max(f.approved - f.spent, 0))} left` : "");
   $("cats").innerHTML = categoryBars(f.byCategory);
   $("statusBox").innerHTML = countBars(o.byStatus, STATUS_LABEL);
   $("catCount").innerHTML = countBars(R.byCategory);
@@ -161,4 +161,23 @@ function exportCsv() {
 $("csvBtn").addEventListener("click", exportCsv);
 $("pdfBtn").addEventListener("click", () => window.print());
 
-if (admin) load();
+// Bar chart: campaigns submitted / completed per month (range from the dropdown)
+async function loadCampaignChart() {
+  const box = $("campChart");
+  try {
+    const { campaigns } = await api("/campaigns/admin");
+    monthlyChart(box, $("campRange"), (months) => ({
+      series: [
+        { name: "Submitted", color: "#2E6B47", values: sumByMonth(campaigns, months, (c) => c.submittedAt || c.createdAt) },
+        { name: "Completed", color: "#8DBF8B", values: sumByMonth(campaigns, months, (c) => (c.status === "completed" ? c.completedAt : null)) },
+      ],
+    }), { yTitle: "Campaigns", emptyText: "No campaigns were submitted or completed in this period." });
+  } catch (err) {
+    box.innerHTML = `<div class="chart-empty"><p>Could not load the chart: ${esc(err.message)}</p></div>`;
+  }
+}
+
+if (admin) {
+  load();
+  loadCampaignChart();
+}

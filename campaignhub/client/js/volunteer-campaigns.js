@@ -23,7 +23,7 @@ async function init() {
       <div class="status-icon amber">${ICONS.clock}</div>
       <h2>Campaigns are locked</h2>
       <p>You can browse campaigns after the Admin verifies your account.</p>
-      <a class="btn btn-primary-grad" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
+      <a class="btn btn-primary" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
     return;
   }
 
@@ -95,9 +95,9 @@ function render() {
         : `<span class="badge active">Active</span>`;
       const btn = app
         ? `<button class="btn btn-light btn-sm" data-id="${c._id}">${META_ICONS.eye}View details</button>`
-        : `<button class="btn btn-primary-grad btn-sm" data-id="${c._id}">${META_ICONS.heart}View &amp; apply</button>`;
+        : `<button class="btn btn-primary btn-sm" data-id="${c._id}">${META_ICONS.heart}View &amp; apply</button>`;
       return `
-        <article class="camp-card spot" style="--i:${i}">
+        <article class="camp-card" style="--i:${i}">
           <div class="camp-top">
             <span class="cat-tag">${esc(c.category)}</span>
             ${topRight}
@@ -134,7 +134,7 @@ function openCampaign(c) {
         <textarea id="applyMsg" maxlength="600" placeholder="e.g. I have done logistics work in two relief campaigns and I am free every weekend."></textarea>
         <div class="modal-actions">
           <button class="btn btn-light" data-close>Cancel</button>
-          <button class="btn btn-primary-grad" id="applyBtn">${META_ICONS.heart}Apply to join</button>
+          <button class="btn btn-primary" id="applyBtn">${META_ICONS.heart}Apply to join</button>
         </div>
       </div>`;
   } else if (app.status === "applied") {
@@ -146,7 +146,7 @@ function openCampaign(c) {
   } else if (app.status === "accepted") {
     bottom = `
       <div class="state-box accepted">${ICONS.check}
-        <div><strong>You're in! 🎉</strong>The manager accepted your application. Tasks for this campaign will appear in "My Tasks".
+        <div><strong>Application accepted.</strong> The manager accepted your application. Tasks for this campaign will appear in "My Tasks".
         ${app.decisionNote ? `<br><em>“${esc(app.decisionNote)}”</em>` : ""}</div>
       </div>`;
   } else {

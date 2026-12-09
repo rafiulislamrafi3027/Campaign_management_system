@@ -29,7 +29,7 @@
               <h2>Your campaigns</h2>
               <p>Pick a campaign to log its expenses. You will be warned at 80% of the budget and when it is exceeded.</p>
             </div>
-            <button class="btn btn-primary-grad" id="newBtn"></button>
+            <button class="btn btn-primary" id="newBtn"></button>
           </div>
           <div class="camp-summary" id="summary"></div>
         </section>
@@ -49,6 +49,12 @@
           <section class="card">
             <div class="card-head">
               <div><h2>Expense entries</h2><p id="listHint"></p></div>
+            </div>
+            <div class="toolbar">
+              <div class="input-wrap grow">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                <input type="search" id="pageSearch" placeholder="Search by title, category or vendor..." aria-label="Search expenses" />
+              </div>
             </div>
             <div class="exp-list" id="list"></div>
           </section>

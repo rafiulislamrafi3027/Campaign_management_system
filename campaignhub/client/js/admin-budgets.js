@@ -51,9 +51,17 @@ $("tabs").addEventListener("click", (e) => {
   render();
 });
 
+onSearch(() => data && render());
+
 function render() {
   const order = { exceeded: 0, warning: 1, ok: 2 };
-  const list = data.campaigns.filter((c) => tab === "all" || c.status === tab).sort((a, b) => order[a.status] - order[b.status] || b.rate - a.rate);
+  const list = data.campaigns
+    .filter((c) => (tab === "all" || c.status === tab) && searchMatch(c.title, c.manager && c.manager.name, c.manager && c.manager.organization))
+    .sort((a, b) => order[a.status] - order[b.status] || b.rate - a.rate);
+  if (!list.length && searchText()) {
+    $("rows").innerHTML = searchEmptyRow(4);
+    return;
+  }
   if (!list.length) {
     $("rows").innerHTML = `<tr><td colspan="4" class="empty">${ICONS.inbox}<div>No campaigns here</div></td></tr>`;
     return;
@@ -62,7 +70,7 @@ function render() {
     .map(
       (c, i) => `
       <tr style="--i:${i}" class="${c.status === "exceeded" ? "row-exceeded" : ""}">
-        <td><strong style="color:#fff">${esc(c.title)}</strong><br><small class="muted"><span class="badge ${c.campaignStatus}" style="margin-right:6px">${STATUS_LABEL[c.campaignStatus] || c.campaignStatus}</span>${formatDate(c.startDate)} – ${formatDate(c.endDate)} · ${c.expenseCount} expense${c.expenseCount === 1 ? "" : "s"}</small></td>
+        <td><strong>${esc(c.title)}</strong><br><small class="muted"><span class="badge ${c.campaignStatus}" style="margin-right:6px">${STATUS_LABEL[c.campaignStatus] || c.campaignStatus}</span>${formatDate(c.startDate)} – ${formatDate(c.endDate)} · ${c.expenseCount} expense${c.expenseCount === 1 ? "" : "s"}</small></td>
         <td>${c.manager ? `${esc(c.manager.name)}<br><small class="muted">${esc(c.manager.organization || "")}</small>` : "—"}</td>
         <td>${budgetMeter(c, { compact: true })}</td>
         <td class="right"><button class="btn btn-light btn-sm" data-id="${c._id}">${META_ICONS.eye}Expenses</button></td>
@@ -92,7 +100,7 @@ $("rows").addEventListener("click", async (e) => {
                <div class="exp-ico" style="background:${CATEGORY_COLORS[x.category] || "#94a3b8"}">${esc(x.category.slice(0, 2).toUpperCase())}</div>
                <div><strong>${esc(x.title)}</strong>
                  <small>${esc(x.category)} · ${formatDate(x.date)}${x.vendor ? " · " + esc(x.vendor) : ""}
-                 ${x.receipt && x.receipt.url ? ` · <a class="receipt-link" href="${esc(x.receipt.url)}" target="_blank" rel="noopener">${NAV_ICONS.file}Receipt</a>` : ` · <span style="color:#fcd34d">No receipt</span>`}</small></div>
+                 ${x.receipt && x.receipt.url ? ` · <a class="receipt-link" href="${esc(x.receipt.url)}" target="_blank" rel="noopener">${NAV_ICONS.file}Receipt</a>` : ` · <span style="color:#b45309">No receipt</span>`}</small></div>
                <div class="exp-amt">${formatMoney(x.amount)}</div><div></div>
              </div>`
                )

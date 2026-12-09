@@ -1,4 +1,4 @@
-// Public certificate check (Req 14) — works without login
+// Public certificate check (Req 14) - works without login
 const form = document.getElementById("vForm");
 const input = document.getElementById("v_code");
 const out = document.getElementById("vResult");

@@ -30,11 +30,19 @@
           </div>
           <div class="report-actions no-print">
             <button class="btn btn-light" id="csvBtn"></button>
-            <button class="btn btn-primary-grad" id="pdfBtn"></button>
+            <button class="btn btn-primary" id="pdfBtn"></button>
           </div>
         </section>
 
         <section class="stats" id="tiles"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <div><h2>Campaign Overview</h2><p>Campaigns sent for approval and campaigns completed, month by month</p></div>
+            <select class="range-select" id="campRange" aria-label="Campaign overview time range"><option value="3">Last 3 Months</option><option value="6" selected>Last 6 Months</option><option value="12">Last 12 Months</option></select>
+          </div>
+          <div id="campChart"></div>
+        </section>
 
         <div class="exp-top">
           <section class="card">
@@ -59,7 +67,7 @@
         </div>
 
         <section class="card">
-          <div class="card-head"><div><h2>Budget by campaign</h2><p>Approved, active and completed campaigns — highest utilization first</p></div></div>
+          <div class="card-head"><div><h2>Budget by campaign</h2><p>Approved, active and completed campaigns - highest utilization first</p></div></div>
           <div class="table-wrap"><table class="report-table" id="tFinance"></table></div>
         </section>
 

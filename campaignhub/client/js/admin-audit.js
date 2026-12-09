@@ -1,4 +1,4 @@
-// Audit Log (Req 15, 22) — read-only
+// Audit Log (Req 15, 22) - read-only
 const admin = requireRole("admin");
 if (admin) {
   fillUserChip(admin);

@@ -11,9 +11,10 @@ async function init() {
   fillUserChip(user);
 
   if (user.status === "approved") {
-    document.getElementById("welcomeTitle").innerHTML = `Welcome, ${esc(user.name.split(" ")[0])}! <span class="wave">🎉</span>`;
+    document.getElementById("welcomeTitle").innerHTML = `Welcome, ${esc(user.name.split(" ")[0])}`;
     mainArea.classList.remove("hidden");
     loadStats(user);
+    loadTaskChart();
     renderActionPanel("actionPanel");
     loadRecommendations();
     return;
@@ -60,6 +61,19 @@ async function loadStats(user) {
   }
 }
 
+// Bar chart: tasks completed per month (range from the dropdown)
+async function loadTaskChart() {
+  const box = document.getElementById("taskChart");
+  try {
+    const { tasks } = await api("/tasks/mine");
+    monthlyChart(box, document.getElementById("taskRange"), (months) => ({
+      series: [{ name: "Tasks completed", color: "#2E6B47", values: sumByMonth(tasks, months, (t) => (t.status === "completed" ? t.completedAt : null)) }],
+    }), { yTitle: "Tasks", emptyText: "No completed tasks in this period yet. Finished tasks will show up here." });
+  } catch (err) {
+    box.innerHTML = `<div class="chart-empty"><p>Could not load the chart.</p></div>`;
+  }
+}
+
 // (20) AI Campaign Recommendation
 async function loadRecommendations() {
   const el = document.getElementById("recPanel");
@@ -70,14 +84,14 @@ async function loadRecommendations() {
     const data = await api("/ai/recommendations");
     if (!data.items.length) {
       el.innerHTML = `<div class="card-head"><div><h2>${AI_ICON} Recommended for you</h2>
-        <p>${data.source === "none" ? "You have applied to every active campaign — nice!" : "No campaign matches your skills right now. Add more skills in My Profile or browse all campaigns."}</p></div>
+        <p>${data.source === "none" ? "You have already applied to all active campaigns." : "No campaign matches your skills right now. Add more skills in My Profile or browse all campaigns."}</p></div>
         <a class="btn btn-light btn-sm" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse all</a></div>`;
       return;
     }
     const isAi = data.source === "ai";
     el.innerHTML = `
       <div class="card-head">
-        <div><h2>${AI_ICON} Recommended for you <span class="source-tag ${isAi ? "ai" : "skills"}">${isAi ? "✨ AI" : "Skill match"}</span></h2>
+        <div><h2>${AI_ICON} Recommended for you <span class="source-tag ${isAi ? "ai" : "skills"}">${isAi ? "AI" : "Skill match"}</span></h2>
         <p>${esc(data.note || "Picked by AI from your skills, availability and area.")}</p></div>
         <a class="btn btn-light btn-sm" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse all</a>
       </div>
@@ -88,13 +102,13 @@ async function loadRecommendations() {
           <span class="cat-tag">${esc(r.campaign.category)}</span>
           <h4>${esc(r.campaign.title)}</h4>
           <span class="app-for">${esc(r.campaign.organization || "")} · ${esc(r.campaign.location)} · ${formatDate(r.campaign.startDate)}</span>
-          <div class="rec-reason ${isAi ? "" : "plain"}">${isAi ? "✨ " : ""}${esc(r.reason)}</div>
-          <a class="btn btn-primary-grad btn-sm" href="/volunteer/campaigns.html?open=${r.campaign._id}">${META_ICONS.heart}View &amp; apply</a>
+          <div class="rec-reason ${isAi ? "" : "plain"}">${esc(r.reason)}</div>
+          <a class="btn btn-primary btn-sm" href="/volunteer/campaigns.html?open=${r.campaign._id}">${META_ICONS.heart}View &amp; apply</a>
         </div>`
         )
         .join("")}</div>`;
   } catch (err) {
-    el.classList.add("hidden"); // recommendations are optional — never block the dashboard
+    el.classList.add("hidden"); // recommendations are optional - never block the dashboard
   }
 }
 

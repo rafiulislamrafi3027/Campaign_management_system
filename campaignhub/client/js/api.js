@@ -11,10 +11,28 @@ function getUser() {
   return raw ? JSON.parse(raw) : null;
 }
 
-function saveSession(token, user) {
+// remember = false: the login ends when the browser is closed.
+// A cookie without an expiry date disappears when the browser closes,
+// so if it is gone we know this was a "don't remember me" login.
+function saveSession(token, user, remember = true) {
   localStorage.setItem("token", token);
   localStorage.setItem("user", JSON.stringify(user));
+  if (remember) {
+    localStorage.removeItem("ch_temp");
+  } else {
+    localStorage.setItem("ch_temp", "1");
+    document.cookie = "ch_alive=1; path=/; SameSite=Strict";
+  }
 }
+
+(function endTempLogin() {
+  const alive = document.cookie.split("; ").includes("ch_alive=1");
+  if (localStorage.getItem("ch_temp") === "1" && !alive) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("ch_temp");
+  }
+})();
 
 function logout() {
   // Also forget the private-files cookie on the server side (NFR 25)
@@ -23,6 +41,7 @@ function logout() {
   } catch (e) {}
   localStorage.removeItem("token");
   localStorage.removeItem("user");
+  localStorage.removeItem("ch_temp");
   window.location.href = "/index.html";
 }
 
@@ -49,7 +68,7 @@ async function api(path, { method = "GET", body } = {}) {
   return data;
 }
 
-// Downloads a protected file (e.g. a certificate PDF) — the token goes in the header, not the URL
+// Downloads a protected file (e.g. a certificate PDF) - the token goes in the header, not the URL
 async function downloadFile(path, filename) {
   const res = await fetch(API_BASE + path, { headers: { Authorization: `Bearer ${getToken()}` } });
   if (!res.ok) {
@@ -70,7 +89,7 @@ async function downloadFile(path, filename) {
 async function certificateListHTML(campaignId) {
   try {
     const { certificates } = await api(`/certificates/campaign/${campaignId}`);
-    if (!certificates.length) return `<p class="muted" style="font-size:13px">No certificates — no volunteer had a verified task in this campaign.</p>`;
+    if (!certificates.length) return `<p class="muted" style="font-size:13px">No certificates - no volunteer had a verified task in this campaign.</p>`;
     return `<ul class="cert-list">${certificates
       .map((c) => `<li><span><strong>${esc(c.volunteerName)}</strong> <span class="muted">· ${c.tasksCompleted} task${c.tasksCompleted === 1 ? "" : "s"} · ${esc(c.code)}</span></span>
         <button class="btn btn-light btn-sm" data-cert="${c._id}" data-code="${esc(c.code)}">${META_ICONS.download}PDF</button></li>`)
@@ -150,6 +169,25 @@ function fillUserChip(user) {
   set("avatar", initials(user.name));
 }
 
+// Gives every avatar its own colour (same name = same colour) and marks
+// category tags so the CSS can colour them.
+const AVATAR_COLORS = ["#2E5B43", "#0f766e", "#7c3aed", "#c2410c", "#be185d", "#4338ca", "#047857", "#b45309"];
+function paintBits(root = document) {
+  root.querySelectorAll(".avatar:not([data-c])").forEach((el) => {
+    const t = el.textContent.trim();
+    if (!t) return;
+    let h = 0;
+    for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 997;
+    el.style.background = AVATAR_COLORS[h % AVATAR_COLORS.length];
+    el.dataset.c = "1";
+  });
+  root.querySelectorAll(".cat-tag:not([data-cat])").forEach((el) => (el.dataset.cat = el.textContent.trim()));
+}
+document.addEventListener("DOMContentLoaded", () => {
+  paintBits();
+  new MutationObserver(() => paintBits()).observe(document.body, { childList: true, subtree: true });
+});
+
 // Small popup message at the bottom-right corner
 function toast(text, type = "success") {
   document.querySelectorAll(".toast").forEach((t) => t.remove());
@@ -159,24 +197,6 @@ function toast(text, type = "success") {
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 3000);
 }
-
-// ---------- Background glow + mouse spotlight on glass cards ----------
-document.addEventListener("DOMContentLoaded", () => {
-  // Extra pink light in the animated background
-  const aurora = document.createElement("div");
-  aurora.className = "aurora-pink";
-  document.body.prepend(aurora);
-
-  document.querySelectorAll(".auth-card, .card, .stat, .feature").forEach((el) => el.classList.add("spot"));
-});
-
-document.addEventListener("mousemove", (e) => {
-  const el = e.target.closest && e.target.closest(".spot");
-  if (!el) return;
-  const r = el.getBoundingClientRect();
-  el.style.setProperty("--mx", `${e.clientX - r.left}px`);
-  el.style.setProperty("--my", `${e.clientY - r.top}px`);
-});
 
 // Escape text before putting it into innerHTML
 function esc(text) {
@@ -253,13 +273,13 @@ const NAV = {
   },
 };
 
-// Fills <aside class="sidebar" id="sidebar"> — items without href show "Soon"
+// Fills <aside class="sidebar" id="sidebar"> - items without href show "Soon"
 function renderSidebar(role, activeKey) {
   const el = document.getElementById("sidebar");
   if (!el) return;
   const nav = NAV[role];
   el.innerHTML = `
-    <div class="logo"><span class="logo-mark">${NAV_ICONS.megaphone}</span>CampaignHub</div>
+    <div class="logo">CampaignHub</div>
     <p class="nav-label">${nav.label}</p>
     <ul class="nav">
       ${nav.items
@@ -298,7 +318,7 @@ async function loadAlerts() {
     if (total) document.title = `(${total}) ${document.title}`;
     alertListeners.forEach((fn) => fn(alertsData));
   } catch (e) {
-    /* alerts are optional — never break the page */
+    /* alerts are optional - never break the page */
   }
 }
 
@@ -361,7 +381,7 @@ function renderActionPanel(elId, { max = 6 } = {}) {
               )
               .join("")}</div>
              ${items.length > max ? `<button class="link-like" style="margin-top:12px" data-more>${expanded ? "Show less" : `Show all ${items.length}`}</button>` : ""}`
-          : `<div class="all-clear">${ALERT_ICONS.success}<span>You're all caught up — nothing needs your attention right now.</span></div>`
+          : `<div class="all-clear">${ALERT_ICONS.success}<span>You're all caught up - nothing needs your attention right now.</span></div>`
       }`;
     el.querySelector("[data-more]")?.addEventListener("click", () => { expanded = !expanded; draw(data); });
     el.querySelector("[data-read]")?.addEventListener("click", (e) => { e.currentTarget.disabled = true; markSeen("all"); });
@@ -381,7 +401,7 @@ function confirmDialog({ title, text, okText = "Confirm", danger = false }) {
         <p>${esc(text)}</p>
         <div class="modal-actions">
           <button class="btn btn-light" data-act="no">Cancel</button>
-          <button class="btn ${danger ? "btn-danger" : "btn-primary-grad"}" data-act="yes">${esc(okText)}</button>
+          <button class="btn ${danger ? "btn-danger" : "btn-primary"}" data-act="yes">${esc(okText)}</button>
         </div>
       </div>`;
     const close = (val) => { wrap.remove(); document.removeEventListener("keydown", onKey); resolve(val); };
@@ -552,7 +572,7 @@ function proofHTML(sub) {
       ${imgs.length ? `<div class="proof-imgs">${imgs.map((f) => `<a href="${esc(f.url)}" target="_blank" rel="noopener"><img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy" /></a>`).join("")}</div>` : ""}
       ${docs.length || (sub.links || []).length ? `<div class="proof-files">
         ${docs.map((f) => `<a class="file-chip" href="${esc(f.url)}" target="_blank" rel="noopener">${NAV_ICONS.file}${esc(f.name)}</a>`).join("")}
-        ${(sub.links || []).map((l) => `<a class="file-chip" href="${esc(l)}" target="_blank" rel="noopener noreferrer">🔗 ${esc(l.replace(/^https?:\/\//, "").slice(0, 40))}</a>`).join("")}
+        ${(sub.links || []).map((l) => `<a class="file-chip" href="${esc(l)}" target="_blank" rel="noopener noreferrer">Link: ${esc(l.replace(/^https?:\/\//, "").slice(0, 40))}</a>`).join("")}
       </div>` : ""}
       <p class="app-for">Submitted ${timeAgo(sub.submittedAt)} ${sub.isLate ? '<span class="late-tag">Late</span>' : ""}</p>
     </div>`;
@@ -600,7 +620,7 @@ function skillPicker(el, initial = [], onChange = () => {}) {
         <input type="text" maxlength="40" placeholder="Another skill? Type it and press Enter" />
         <button type="button" class="btn btn-light btn-sm">Add</button>
       </div>
-      <p class="hint">${selected.length ? `${selected.length} selected` : "Choose at least one skill — it helps managers find you"}</p>`;
+      <p class="hint">${selected.length ? `${selected.length} selected` : "Choose at least one skill - it helps managers find you"}</p>`;
   }
   function toggle(s) {
     selected = has(s) ? selected.filter((x) => x.toLowerCase() !== s.toLowerCase()) : [...selected, s];
@@ -670,8 +690,8 @@ document.addEventListener("DOMContentLoaded", () => addPasswordToggles());
 // ---------- Budget (Req 11) ----------
 const BUDGET_LABEL = { ok: "On track", warning: "Close to limit", exceeded: "Budget exceeded" };
 const CATEGORY_COLORS = {
-  Purchase: "#8b5cf6", Transport: "#22d3ee", Food: "#f59e0b", "Printing & Publicity": "#ec4899",
-  Venue: "#10b981", "Volunteer Support": "#6366f1", Other: "#94a3b8",
+  Purchase: "#4f6bd8", Transport: "#3b8ea5", Food: "#d08a2c", "Printing & Publicity": "#9a5fb0",
+  Venue: "#4a9b6a", "Volunteer Support": "#6b7fa8", Other: "#9aa3af",
 };
 
 // Big progress meter: spent vs budget
@@ -775,4 +795,158 @@ function aiErrorBox(message, manualHint) {
 function aiOutcome(logId, outcome) {
   if (!logId) return;
   api(`/ai/logs/${logId}`, { method: "PATCH", body: { outcome } }).catch(() => {});
+}
+
+// =========================================================
+// Search box on list pages (<input id="pageSearch">)
+// Filters the list that is already loaded - no extra API call.
+// =========================================================
+function searchText() {
+  const el = document.getElementById("pageSearch");
+  return el ? el.value.trim() : "";
+}
+
+// true when the search box is empty, or any of the values contains the typed text
+function searchMatch(...values) {
+  const q = searchText().toLowerCase();
+  if (!q) return true;
+  return values.flat().some((v) => String(v ?? "").toLowerCase().includes(q));
+}
+
+// Runs fn every time the user types in the search box
+function onSearch(fn) {
+  const el = document.getElementById("pageSearch");
+  if (el) el.addEventListener("input", fn);
+}
+
+// "No results" message for card grids
+function searchEmptyHTML() {
+  return `<div class="empty-box">${ICONS.inbox}<h3>No results</h3><p>Nothing matches "${esc(searchText())}". Try another word.</p></div>`;
+}
+
+// "No results" message for tables
+function searchEmptyRow(colspan) {
+  return `<tr><td colspan="${colspan}" class="empty">${ICONS.inbox}<div>Nothing matches "${esc(searchText())}"</div></td></tr>`;
+}
+
+// =========================================================
+// Monthly bar chart (plain SVG, no library)
+// Used on Admin Reports, Manager Dashboard and Volunteer Dashboard.
+// =========================================================
+
+// The last n months, oldest first: [{ key: "2026-12", label: "Dec" }, ...]
+function lastMonths(n = 6) {
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const out = [];
+  const now = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({ key: `${d.getFullYear()}-${d.getMonth() + 1}`, label: names[d.getMonth()] });
+  }
+  return out;
+}
+
+// Adds up items per month. getDate picks the date, getValue what to add (default: count 1)
+function sumByMonth(items, months, getDate, getValue = () => 1) {
+  const totals = Object.fromEntries(months.map((m) => [m.key, 0]));
+  (items || []).forEach((item) => {
+    const raw = getDate(item);
+    if (!raw) return;
+    const d = new Date(raw);
+    const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+    if (key in totals) totals[key] += Number(getValue(item)) || 0;
+  });
+  return months.map((m) => totals[m.key]);
+}
+
+// Bar chart: month on the x axis, amount / count on the y axis.
+// series: [{ name, values, color }] - with 2 series the bars stand side by side for each month.
+// width = the real pixel width of the box, so the text stays a normal size on every screen.
+function barChartHTML({ labels, series, width = 640, money = false, yTitle = "", emptyText = "No data for these months yet." }) {
+  const all = series.flatMap((s) => s.values);
+  if (!all.some((v) => v > 0)) {
+    return `<div class="chart-empty">${ICONS.inbox}<p>${esc(emptyText)}</p></div>`;
+  }
+  // Round the top of the axis up to a "nice" number (e.g. 0, 10k, 20k, 30k, 40k)
+  const rawMax = Math.max(...all);
+  let max;
+  if (!money && rawMax <= 40) {
+    max = Math.max(4, Math.ceil(rawMax / 4) * 4); // counts: whole numbers on every grid line
+  } else {
+    const pow = Math.pow(10, Math.floor(Math.log10(rawMax)));
+    max = [1, 2, 4, 5, 10].map((m) => m * pow).find((m) => m >= rawMax * 1.08) || 10 * pow; // room for the value on top
+  }
+
+  const W = Math.max(300, Math.round(width));
+  const H = 280;
+  const L = money ? 84 : 66, R = W - 10, T = 24, B = H - 52;
+  const y = (v) => B - ((B - T) * v) / max;
+  const short = (v) => (money ? (v >= 1000 ? `৳${+(v / 1000).toFixed(1)}k` : `৳${Math.round(v)}`) : String(+v.toFixed(1)));
+  const full = (v) => (money ? formatMoney(v) : String(v));
+
+  let grid = "";
+  for (let k = 0; k <= 4; k++) {
+    const v = (max * k) / 4;
+    grid += `<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" class="chart-grid"/>` +
+      `<text x="${L - 10}" y="${y(v) + 4}" text-anchor="end" class="chart-axis">${short(v)}</text>`;
+  }
+
+  const slot = (R - L) / labels.length;
+  const groupW = Math.min(slot * 0.62, 46 * series.length);
+  const barW = groupW / series.length;
+  const showValues = barW >= 16;
+
+  let bars = "";
+  labels.forEach((label, i) => {
+    const center = L + slot * (i + 0.5);
+    series.forEach((s, si) => {
+      const v = s.values[i];
+      const x0 = center - groupW / 2 + barW * si + (series.length > 1 ? 1 : 0);
+      const w = barW - (series.length > 1 ? 2 : 0);
+      const h = B - y(v);
+      const r = Math.min(6, w / 2, h);
+      // bar with rounded top corners
+      const d = h > 0
+        ? `M${x0},${B} V${y(v) + r} Q${x0},${y(v)} ${x0 + r},${y(v)} H${x0 + w - r} Q${x0 + w},${y(v)} ${x0 + w},${y(v) + r} V${B} Z`
+        : "";
+      if (d) bars += `<path d="${d}" fill="${s.color}"><title>${esc(s.name)} · ${esc(label)}: ${full(v)}</title></path>`;
+      if (showValues && v > 0) bars += `<text x="${x0 + w / 2}" y="${y(v) - 7}" text-anchor="middle" class="chart-value">${short(v)}</text>`;
+    });
+  });
+
+  // Month names; on a narrow screen with many months show every 2nd one so they don't overlap
+  const every = slot < 40 ? 2 : 1;
+  const xLabels = labels
+    .map((l, i) => ((labels.length - 1 - i) % every === 0 ? `<text x="${L + slot * (i + 0.5)}" y="${B + 20}" text-anchor="middle" class="chart-axis">${esc(l)}</text>` : ""))
+    .join("");
+  const titles =
+    `<text x="${(L + R) / 2}" y="${H - 8}" text-anchor="middle" class="chart-title">Month</text>` +
+    (yTitle ? `<text transform="translate(16 ${(T + B) / 2}) rotate(-90)" text-anchor="middle" class="chart-title">${esc(yTitle)}</text>` : "");
+
+  const summary = series.map((s) => `${s.name}: ${s.values.map((v, i) => `${labels[i]} ${full(v)}`).join(", ")}`).join(". ");
+  const legend = series.length > 1
+    ? `<div class="chart-legend">${series.map((s) => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}</div>`
+    : "";
+
+  return `${legend}<svg class="chart" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(summary)}">
+    ${grid}<line x1="${L}" x2="${R}" y1="${B}" y2="${B}" class="chart-base"/>${bars}${xLabels}${titles}</svg>`;
+}
+
+// Draws a monthly chart into box, redraws when the range dropdown changes or the window is resized.
+// build(n) must return { series } for the last n months (it gets the months list too).
+function monthlyChart(box, select, build, opts = {}) {
+  if (!box) return;
+  const draw = () => {
+    const n = Number(select && select.value) || 6;
+    const months = lastMonths(n);
+    const { series } = build(months);
+    box.innerHTML = barChartHTML({ labels: months.map((m) => m.label), series, width: box.clientWidth, ...opts });
+  };
+  if (select) select.addEventListener("change", draw);
+  let timer;
+  window.addEventListener("resize", () => {
+    clearTimeout(timer);
+    timer = setTimeout(draw, 150);
+  });
+  draw();
 }

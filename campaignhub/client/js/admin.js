@@ -72,8 +72,14 @@ function countUp(id, target) {
 }
 
 function render() {
-  const list = allVolunteers.filter((v) => v.status === currentStatus);
+  const list = allVolunteers.filter(
+    (v) => v.status === currentStatus && searchMatch(v.name, v.email, v.phone, v.location, v.skills)
+  );
 
+  if (!list.length && searchText()) {
+    rows.innerHTML = searchEmptyRow(5);
+    return;
+  }
   if (!list.length) {
     rows.innerHTML = `
       <tr><td colspan="5" class="empty">
@@ -173,4 +179,5 @@ rows.addEventListener("click", (e) => {
   decide(id, "approved");
 });
 
+onSearch(render);
 loadVolunteers();

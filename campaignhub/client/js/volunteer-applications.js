@@ -20,7 +20,7 @@ async function init() {
       <div class="status-icon amber">${ICONS.clock}</div>
       <h2>Not available yet</h2>
       <p>You can apply to campaigns after the Admin verifies your account.</p>
-      <a class="btn btn-primary-grad" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
+      <a class="btn btn-primary" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
     return;
   }
   document.getElementById("area").classList.remove("hidden");
@@ -54,14 +54,22 @@ tabsEl.addEventListener("click", (e) => {
   render();
 });
 
+onSearch(render);
+
 function render() {
-  const list = currentTab === "all" ? apps : apps.filter((a) => a.status === currentTab);
+  const list = (currentTab === "all" ? apps : apps.filter((a) => a.status === currentTab)).filter((a) =>
+    searchMatch(a.campaign.title, a.campaign.category, a.campaign.location)
+  );
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>${currentTab === "all" ? "You haven't applied yet" : "Nothing here"}</h3>
         <p>${currentTab === "all" ? "Find a campaign that matches your skills and apply." : "Applications with this status will appear here."}</p>
-        ${currentTab === "all" ? `<a class="btn btn-primary-grad" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse campaigns</a>` : ""}
+        ${currentTab === "all" ? `<a class="btn btn-primary" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse campaigns</a>` : ""}
       </div>`;
     return;
   }
@@ -83,7 +91,7 @@ function render() {
           (a.status === "applied" ? `<div class="camp-actions"><button class="btn btn-outline-danger btn-sm" data-withdraw="${a._id}">${ICONS.x}Withdraw</button></div>` : "");
 
       return `
-        <article class="camp-card spot" style="--i:${i}">
+        <article class="camp-card" style="--i:${i}">
           <div class="camp-top">
             <span class="cat-tag">${esc(c.category)}</span>
             <span class="badge ${removed ? "removed" : a.status}">${removed ? "Campaign removed" : APP_LABEL[a.status]}</span>

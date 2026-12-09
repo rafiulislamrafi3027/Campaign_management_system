@@ -64,7 +64,7 @@ function renderSummary() {
       <div class="empty-box">${ICONS.inbox}
         <h3>No active campaigns</h3>
         <p>Make a campaign active and accept volunteers before creating tasks.</p>
-        <a class="btn btn-primary-grad" href="/manager/campaigns.html">Go to My Campaigns</a>
+        <a class="btn btn-primary" href="/manager/campaigns.html">Go to My Campaigns</a>
       </div>`;
     return;
   }
@@ -109,19 +109,29 @@ tabsEl.addEventListener("click", (e) => {
   render();
 });
 
+onSearch(render);
+
 function render() {
   if (!campaigns.length) {
     grid.innerHTML = "";
     return;
   }
-  const list = visible().filter((t) => currentTab === "all" || t.status === currentTab);
+  const list = visible().filter(
+    (t) =>
+      (currentTab === "all" || t.status === currentTab) &&
+      searchMatch(t.title, t.assignedTo && t.assignedTo.name, t.campaign && t.campaign.title)
+  );
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     const c = campaigns.find((x) => x._id === currentCampaign);
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>${currentTab === "all" ? "No tasks yet" : "Nothing here"}</h3>
-        <p>${currentTab !== "all" ? "Tasks with this status will appear here." : c && !c.acceptedVolunteers ? "Accept some volunteers on the Applications page first." : "Create the first task — the system will suggest the best volunteer."}</p>
-        ${currentTab === "all" && c && c.acceptedVolunteers && c.status === "active" ? `<button class="btn btn-primary-grad" onclick="openCreate()">${META_ICONS.plus}Create task</button>` : ""}
+        <p>${currentTab !== "all" ? "Tasks with this status will appear here." : c && !c.acceptedVolunteers ? "Accept some volunteers on the Applications page first." : "Create the first task - the system will suggest the best volunteer."}</p>
+        ${currentTab === "all" && c && c.acceptedVolunteers && c.status === "active" ? `<button class="btn btn-primary" onclick="openCreate()">${META_ICONS.plus}Create task</button>` : ""}
       </div>`;
     return;
   }
@@ -131,12 +141,12 @@ function render() {
       const v = t.assignedTo;
       const last = t.submissions[t.submissions.length - 1];
       let actions = `<button class="btn btn-light btn-sm" data-act="view" data-id="${t._id}">${META_ICONS.eye}Details</button>`;
-      if (t.status === "submitted") actions = `<button class="btn btn-primary-grad btn-sm" data-act="review" data-id="${t._id}">${META_ICONS.eye}Review proof</button>`;
+      if (t.status === "submitted") actions = `<button class="btn btn-primary btn-sm" data-act="review" data-id="${t._id}">${META_ICONS.eye}Review proof</button>`;
       if (t.status === "pending")
         actions += `<button class="btn btn-light btn-sm" data-act="edit" data-id="${t._id}">${META_ICONS.edit}Edit</button>
                     <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${t._id}">${META_ICONS.trash}Delete</button>`;
       return `
-        <article class="camp-card spot" style="--i:${i}">
+        <article class="camp-card" style="--i:${i}">
           <div class="camp-top">
             ${priorityChip(t.priority)}
             <span class="badge t-${t.status}">${TASK_LABEL[t.status]}</span>
@@ -150,7 +160,7 @@ function render() {
             ${t.requiredSkill ? `<span class="chip">${esc(t.requiredSkill)}</span>` : ""}
             ${!currentCampaign ? `<span class="app-for">${esc(t.campaign.title)}</span>` : ""}
           </div>
-          ${t.status === "submitted" && last ? `<div class="camp-note info">Proof submitted ${timeAgo(last.submittedAt)}${last.isLate ? " (late)" : ""} — ${(last.files || []).length} file(s), ${(last.links || []).length} link(s)</div>` : ""}
+          ${t.status === "submitted" && last ? `<div class="camp-note info">Proof submitted ${timeAgo(last.submittedAt)}${last.isLate ? " (late)" : ""} - ${(last.files || []).length} file(s), ${(last.links || []).length} link(s)</div>` : ""}
           ${t.status === "revision_required" && last ? `<div class="camp-note warn"><strong>You asked for changes:</strong> ${esc(last.feedback)}</div>` : ""}
           ${t.status === "completed" ? `<div class="camp-note ok">Verified ${timeAgo(t.completedAt)} ${t.rating ? stars(t.rating) : ""}</div>` : ""}
           <div class="camp-actions">${actions}</div>
@@ -255,7 +265,7 @@ function openPlanner() {
       <div class="modal-actions">
         <span class="muted" style="font-size:12.5px;margin-right:auto">"Assign selected" gives each task to its BEST MATCH volunteer.</span>
         <button class="btn btn-light" data-close>Close</button>
-        <button class="btn btn-primary-grad" id="bulkBtn">${META_ICONS.send}Assign selected</button>
+        <button class="btn btn-primary" id="bulkBtn">${META_ICONS.send}Assign selected</button>
       </div>`;
     const body = modal.querySelector("#aiBody");
     body.querySelector("[data-close]").addEventListener("click", () => modal.close());
@@ -323,7 +333,7 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
 
   const modal = openModal(
     `
-    <h3>${existing ? "Edit task" : "New task"} · <span class="muted" style="font-weight:600">${esc(c.title)}</span>${prefill ? ' <span class="ai-tag">✨ AI suggestion</span>' : ""}</h3>
+    <h3>${existing ? "Edit task" : "New task"} · <span class="muted" style="font-weight:600">${esc(c.title)}</span>${prefill ? ' <span class="ai-tag">AI suggestion</span>' : ""}</h3>
     <p>Fill in the task. The list on the right ranks your accepted volunteers for it.</p>
     <div class="task-create">
       <form id="taskForm">
@@ -353,7 +363,7 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
         <div id="formMsg" class="msg"></div>
         <div class="modal-actions">
           <button type="button" class="btn btn-light" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary-grad" id="saveBtn">${existing ? "Save changes" : META_ICONS.send + "Assign task"}</button>
+          <button type="submit" class="btn btn-primary" id="saveBtn">${existing ? "Save changes" : META_ICONS.send + "Assign task"}</button>
         </div>
       </form>
       <div class="suggest">
@@ -483,7 +493,7 @@ function openReview(t, canReview) {
     ${
       older.length
         ? `<p class="section-title">Earlier submissions</p><div class="history">${older
-            .map((s) => `<div class="h-item"><b>${formatDate(s.submittedAt)}</b>${s.isLate ? ' <span class="late-tag">Late</span>' : ""} — ${esc(s.summary)}<br>Your feedback: ${esc(s.feedback || "—")}</div>`)
+            .map((s) => `<div class="h-item"><b>${formatDate(s.submittedAt)}</b>${s.isLate ? ' <span class="late-tag">Late</span>' : ""} - ${esc(s.summary)}<br>Your feedback: ${esc(s.feedback || "—")}</div>`)
             .join("")}</div>`
         : ""
     }

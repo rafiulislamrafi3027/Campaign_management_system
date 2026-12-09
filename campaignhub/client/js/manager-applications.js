@@ -43,7 +43,7 @@ function renderSummary() {
       <div class="empty-box">${ICONS.inbox}
         <h3>No active campaigns</h3>
         <p>Volunteers can apply only after a campaign is approved and made active.</p>
-        <a class="btn btn-primary-grad" href="/manager/campaigns.html">Go to My Campaigns</a>
+        <a class="btn btn-primary" href="/manager/campaigns.html">Go to My Campaigns</a>
       </div>`;
     return;
   }
@@ -93,10 +93,20 @@ tabsEl.addEventListener("click", (e) => {
   render();
 });
 
+onSearch(render);
+
 function render() {
-  const list = visibleApps().filter((a) => currentTab === "all" || a.status === currentTab);
+  const list = visibleApps().filter(
+    (a) =>
+      (currentTab === "all" || a.status === currentTab) &&
+      searchMatch(a.volunteer.name, a.volunteer.email, a.volunteer.skills, a.campaign.title)
+  );
   if (!campaigns.length) {
     grid.innerHTML = "";
+    return;
+  }
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
     return;
   }
   if (!list.length) {
@@ -115,7 +125,7 @@ function render() {
       const matches = (v.skills || []).filter((s) => (c.requiredSkills || []).map((x) => x.toLowerCase()).includes(s.toLowerCase())).length;
       const canDecide = a.status === "applied" && c.status === "active";
       return `
-        <article class="camp-card spot" style="--i:${i}">
+        <article class="camp-card" style="--i:${i}">
           <div class="camp-top">
             <div class="app-person">
               <div class="avatar">${esc(initials(v.name))}</div>

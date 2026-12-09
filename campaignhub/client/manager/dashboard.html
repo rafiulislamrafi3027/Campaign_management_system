@@ -26,7 +26,7 @@
       <div class="content">
         <div class="banner">
           <h2 id="welcomeTitle">Welcome!</h2>
-          <p>Create campaigns, review volunteer applications, assign tasks and track your budget — all from this dashboard.</p>
+          <p>Create campaigns, review volunteer applications, assign tasks and track your budget - all from this dashboard.</p>
         </div>
 
         <section class="stats">
@@ -49,6 +49,14 @@
         </section>
 
         <section class="card hidden" id="actionPanel"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <div><h2><svg class="chart-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>Monthly Spending</h2><p>Expenses logged across all your campaigns</p></div>
+            <select class="range-select" id="spendRange" aria-label="Monthly spending time range"><option value="3">Last 3 Months</option><option value="6" selected>Last 6 Months</option><option value="12">Last 12 Months</option></select>
+          </div>
+          <div id="spendChart"></div>
+        </section>
 
         <div class="feature-grid">
           <div class="feature">
@@ -81,7 +89,7 @@
       fillUserChip(manager);
       renderSidebar("manager", "dashboard");
       renderActionPanel("actionPanel");
-      document.getElementById("welcomeTitle").innerHTML = `Welcome, ${esc(manager.name.split(" ")[0])}! <span class="wave">👋</span>`;
+      document.getElementById("welcomeTitle").innerHTML = `Welcome, ${esc(manager.name.split(" ")[0])}`;
       loadStats();
     }
 
@@ -100,7 +108,14 @@
           const ex = await api("/expenses/manager");
           const spent = ex.campaigns.reduce((s, c) => s + c.spent, 0);
           document.getElementById("sBudgetLbl").textContent = `Approved budget · ${formatMoney(spent)} spent`;
-        } catch (e) {}
+
+          // Bar chart: money spent per month (range from the dropdown)
+          monthlyChart(document.getElementById("spendChart"), document.getElementById("spendRange"), (months) => ({
+            series: [{ name: "Spent", color: "#2E6B47", values: sumByMonth(ex.expenses, months, (e) => e.date, (e) => e.amount) }],
+          }), { money: true, yTitle: "Amount (৳)", emptyText: "No expenses were logged in this period." });
+        } catch (e) {
+          document.getElementById("spendChart").innerHTML = `<div class="chart-empty"><p>Could not load the chart.</p></div>`;
+        }
 
         const apps = await api("/applications/manager");
         const pending = apps.applications.filter((a) => a.status === "applied").length;

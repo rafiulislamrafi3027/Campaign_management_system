@@ -73,7 +73,7 @@ function render() {
     .map((m, i) => {
       const removed = m.status === "removed";
       return `
-        <article class="camp-card spot ${removed ? "is-removed" : ""}" style="--i:${i}">
+        <article class="camp-card ${removed ? "is-removed" : ""}" style="--i:${i}">
           <div class="camp-top">
             <div class="app-person">
               <div class="avatar">${esc(initials(m.name))}</div>

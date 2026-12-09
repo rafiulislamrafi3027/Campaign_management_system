@@ -31,9 +31,15 @@
               <h2>Campaigns you applied to</h2>
               <p>Pending applications can be withdrawn. Accepted campaigns will get tasks in the next step.</p>
             </div>
-            <a class="btn btn-primary-grad" href="/volunteer/campaigns.html" id="browseBtn"></a>
+            <a class="btn btn-primary" href="/volunteer/campaigns.html" id="browseBtn"></a>
           </div>
-          <div class="toolbar"><div class="tabs scroll" id="tabs"></div></div>
+          <div class="toolbar">
+            <div class="input-wrap grow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" id="pageSearch" placeholder="Search by campaign..." aria-label="Search applications" />
+            </div>
+            <div class="tabs scroll" id="tabs"></div>
+          </div>
           <div class="camp-grid" id="grid"></div>
         </section>
       </div>

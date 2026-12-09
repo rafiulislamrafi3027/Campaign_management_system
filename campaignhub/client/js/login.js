@@ -25,7 +25,7 @@ form.addEventListener("submit", async (e) => {
         password: document.getElementById("password").value,
       },
     });
-    saveSession(data.token, data.user);
+    saveSession(data.token, data.user, document.getElementById("remember").checked);
     window.location.href = dashboardFor(data.user.role);
   } catch (err) {
     showMessage(msg, err.message);

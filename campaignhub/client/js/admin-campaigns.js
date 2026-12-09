@@ -50,8 +50,16 @@ tabsEl.addEventListener("click", (e) => {
   render();
 });
 
+onSearch(render);
+
 function render() {
-  const list = currentTab === "all" ? campaigns : campaigns.filter((c) => c.status === currentTab);
+  const list = (currentTab === "all" ? campaigns : campaigns.filter((c) => c.status === currentTab)).filter((c) =>
+    searchMatch(c.title, c.category, c.location, c.manager && c.manager.name, c.manager && c.manager.organization)
+  );
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
@@ -69,14 +77,14 @@ function render() {
         actions = `<button class="btn btn-success btn-sm" data-act="approve" data-id="${c._id}">${ICONS.check}Approve</button>
                    <button class="btn btn-outline-danger btn-sm" data-act="reject" data-id="${c._id}">${ICONS.x}Reject</button>`;
       else if (c.status === "completion_review")
-        actions = `<button class="btn btn-primary-grad btn-sm" data-act="report" data-id="${c._id}">${NAV_ICONS.file}Review report</button>`;
+        actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${NAV_ICONS.file}Review report</button>`;
       else if (c.status === "removed")
         actions = `<button class="btn btn-light btn-sm" data-act="restore" data-id="${c._id}">${META_ICONS.restore}Restore</button>
                    <button class="btn btn-danger btn-sm" data-act="purge" data-id="${c._id}">${META_ICONS.trash}Delete permanently</button>`;
       else
         actions = `<button class="btn btn-outline-danger btn-sm" data-act="remove" data-id="${c._id}">${META_ICONS.ban}Remove</button>`;
       return `
-        <article class="camp-card spot ${c.status === "removed" ? "is-removed" : ""}" style="--i:${i}">
+        <article class="camp-card ${c.status === "removed" ? "is-removed" : ""}" style="--i:${i}">
           <div class="camp-top">
             <span class="cat-tag">${esc(c.category)}</span>
             <span class="badge ${c.status}">${STATUS_LABEL[c.status]}</span>
@@ -143,7 +151,7 @@ function removeCampaign(c) {
        The manager and applicants will see your reason. You can restore it later.</p>
     ${live ? `<div class="danger-zone">This campaign is <strong>active</strong>. Volunteers who joined will see that it was removed.</div>` : ""}
     <label for="rmReason" style="margin-top:14px">Reason for removal</label>
-    <textarea id="rmReason" placeholder="e.g. Duplicate campaign — the same campaign was already created by another manager"></textarea>
+    <textarea id="rmReason" placeholder="e.g. Duplicate campaign - the same campaign was already created by another manager"></textarea>
     <div class="modal-actions">
       <button class="btn btn-light" data-c>Cancel</button>
       <button class="btn btn-danger" data-ok>${META_ICONS.ban}Remove campaign</button>

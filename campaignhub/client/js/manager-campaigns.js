@@ -44,16 +44,24 @@ tabsEl.addEventListener("click", (e) => {
   render();
 });
 
-function render() {
-  const list = currentTab === "all" ? campaigns : campaigns.filter((c) => c.status === currentTab);
+onSearch(render);
 
+function render() {
+  const list = (currentTab === "all" ? campaigns : campaigns.filter((c) => c.status === currentTab)).filter((c) =>
+    searchMatch(c.title, c.category, c.location)
+  );
+
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     grid.innerHTML = `
       <div class="empty-box">
         ${ICONS.inbox}
         <h3>${currentTab === "all" ? "No campaigns yet" : `No ${STATUS_LABEL[currentTab].toLowerCase()} campaigns`}</h3>
         <p>${currentTab === "all" ? "Create your first campaign to get started." : "Campaigns with this status will appear here."}</p>
-        ${currentTab === "all" ? `<button class="btn btn-primary-grad" onclick="openForm()">${META_ICONS.plus}Create campaign</button>` : ""}
+        ${currentTab === "all" ? `<button class="btn btn-primary" onclick="openForm()">${META_ICONS.plus}Create campaign</button>` : ""}
       </div>`;
     return;
   }
@@ -70,31 +78,31 @@ function cardHTML(c, i) {
       actions = `
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${c._id}">${META_ICONS.edit}Edit</button>
         <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${c._id}">${META_ICONS.trash}Delete</button>
-        <button class="btn btn-primary-grad btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Submit</button>`;
+        <button class="btn btn-primary btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Submit</button>`;
       break;
     case "rejected":
       note = `<div class="camp-note warn"><strong>Rejected:</strong> ${esc(c.rejectionReason)}</div>`;
       actions = `
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${c._id}">${META_ICONS.edit}Edit</button>
         <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${c._id}">${META_ICONS.trash}Delete</button>
-        <button class="btn btn-primary-grad btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Resubmit</button>`;
+        <button class="btn btn-primary btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Resubmit</button>`;
       break;
     case "submitted":
       note = `<div class="camp-note info">Waiting for the Admin to review this campaign.</div>`;
       break;
     case "approved":
       note = `<div class="camp-note ok">Approved! Make it active so volunteers can see it.</div>`;
-      actions = `<button class="btn btn-primary-grad btn-sm" data-act="activate" data-id="${c._id}">${META_ICONS.rocket}Make active</button>`;
+      actions = `<button class="btn btn-primary btn-sm" data-act="activate" data-id="${c._id}">${META_ICONS.rocket}Make active</button>`;
       break;
     case "active": {
       const r = c.completionReport;
       const ended = new Date(c.endDate) < new Date(new Date().toDateString());
       if (r && r.status === "returned") {
         note = `<div class="camp-note warn"><strong>Admin sent the report back:</strong> ${esc(r.reviewComment)}</div>`;
-        actions = `<button class="btn btn-primary-grad btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Fix &amp; resend report</button>`;
+        actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Fix &amp; resend report</button>`;
       } else {
         if (ended) note = `<div class="camp-note info">This campaign ended on ${formatDate(c.endDate)}. Send the completion report to the Admin.</div>`;
-        actions = `<button class="btn ${ended ? "btn-primary-grad" : "btn-light"} btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Completion report</button>`;
+        actions = `<button class="btn ${ended ? "btn-primary" : "btn-light"} btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Completion report</button>`;
       }
       break;
     }
@@ -111,7 +119,7 @@ function cardHTML(c, i) {
   }
 
   return `
-    <article class="camp-card spot ${c.status === "removed" ? "is-removed" : ""}" style="--i:${i}">
+    <article class="camp-card ${c.status === "removed" ? "is-removed" : ""}" style="--i:${i}">
       <div class="camp-top">
         <span class="cat-tag">${esc(c.category)}</span>
         <span class="badge ${c.status}">${STATUS_LABEL[c.status]}</span>
@@ -241,7 +249,7 @@ function openForm(c = null) {
       <div class="modal-actions">
         <button type="button" class="btn btn-light" data-close>Cancel</button>
         <button type="submit" class="btn btn-light" data-mode="draft">Save as draft</button>
-        <button type="submit" class="btn btn-primary-grad" data-mode="submit">${META_ICONS.send}Save &amp; submit</button>
+        <button type="submit" class="btn btn-primary" data-mode="submit">${META_ICONS.send}Save &amp; submit</button>
       </div>
     </form>`,
     { wide: true }
@@ -332,7 +340,7 @@ async function openReportForm(c) {
       <p class="muted" style="font-size:13px">Review submitted proof, or delete tasks that were never started (pending).</p>
       <div class="modal-actions">
         <button class="btn btn-light" data-close>Close</button>
-        <a class="btn btn-primary-grad" href="/manager/tasks.html">${NAV_ICONS.tasks}Go to Tasks</a>
+        <a class="btn btn-primary" href="/manager/tasks.html">${NAV_ICONS.tasks}Go to Tasks</a>
       </div>`;
     inner.querySelector("[data-close]").addEventListener("click", () => modal.close());
     return;
@@ -374,7 +382,7 @@ async function openReportForm(c) {
     <div id="rMsg" class="msg"></div>
     <div class="modal-actions">
       <button class="btn btn-light" data-close>Cancel</button>
-      <button class="btn btn-primary-grad" id="rSend">${META_ICONS.send}Send to Admin</button>
+      <button class="btn btn-primary" id="rSend">${META_ICONS.send}Send to Admin</button>
     </div>`;
 
   const $ = (sel) => inner.querySelector(sel);

@@ -25,7 +25,7 @@ async function init() {
       <div class="status-icon amber">${ICONS.clock}</div>
       <h2>Not available yet</h2>
       <p>You will get tasks after the Admin verifies your account and a manager accepts you into a campaign.</p>
-      <a class="btn btn-primary-grad" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
+      <a class="btn btn-primary" style="margin-top:22px" href="/volunteer/dashboard.html">Check my status</a>`;
     return;
   }
   document.getElementById("area").classList.remove("hidden");
@@ -75,14 +75,22 @@ tabsEl.addEventListener("click", (e) => {
 
 const isNew = (t) => t.status === "pending" && new Date(t.createdAt).getTime() > lastSeen;
 
+onSearch(render);
+
 function render() {
-  const list = tasks.filter((t) => currentTab === "all" || t.status === currentTab);
+  const list = tasks.filter(
+    (t) => (currentTab === "all" || t.status === currentTab) && searchMatch(t.title, t.campaign && t.campaign.title)
+  );
+  if (!list.length && searchText()) {
+    grid.innerHTML = searchEmptyHTML();
+    return;
+  }
   if (!list.length) {
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>${currentTab === "all" ? "No tasks yet" : "Nothing here"}</h3>
         <p>${currentTab === "all" ? "When a manager accepts you into a campaign and assigns you a task, it will show up here." : "Tasks with this status will appear here."}</p>
-        ${currentTab === "all" ? `<a class="btn btn-primary-grad" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse campaigns</a>` : ""}
+        ${currentTab === "all" ? `<a class="btn btn-primary" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse campaigns</a>` : ""}
       </div>`;
     return;
   }
@@ -96,17 +104,17 @@ function render() {
       let actions = `<button class="btn btn-light btn-sm" data-act="view" data-id="${t._id}">${META_ICONS.eye}Details</button>`;
 
       if (!live && t.status !== "completed") note = `<div class="camp-note warn">This campaign is ${c.status === "removed" ? "removed by the Admin" : "no longer active"}. You cannot submit proof.</div>`;
-      else if (t.status === "pending") actions += `<button class="btn btn-primary-grad btn-sm" data-act="start" data-id="${t._id}">${META_ICONS.rocket}Start task</button>`;
-      else if (t.status === "in_progress") actions += `<button class="btn btn-primary-grad btn-sm" data-act="submit" data-id="${t._id}">${META_ICONS.send}Submit proof</button>`;
+      else if (t.status === "pending") actions += `<button class="btn btn-primary btn-sm" data-act="start" data-id="${t._id}">${META_ICONS.rocket}Start task</button>`;
+      else if (t.status === "in_progress") actions += `<button class="btn btn-primary btn-sm" data-act="submit" data-id="${t._id}">${META_ICONS.send}Submit proof</button>`;
       else if (t.status === "revision_required") {
         note = `<div class="camp-note warn"><strong>Manager asked for changes:</strong> ${esc(last ? last.feedback : "")}</div>`;
-        actions += `<button class="btn btn-primary-grad btn-sm" data-act="submit" data-id="${t._id}">${META_ICONS.send}Resubmit proof</button>`;
+        actions += `<button class="btn btn-primary btn-sm" data-act="submit" data-id="${t._id}">${META_ICONS.send}Resubmit proof</button>`;
       } else if (t.status === "submitted") note = `<div class="camp-note info">Proof sent ${timeAgo(last.submittedAt)}${last.isLate ? " (late)" : ""}. Waiting for the manager to verify.</div>`;
       else if (t.status === "completed")
         note = `<div class="camp-note ok">Verified by the manager ${timeAgo(t.completedAt)} ${t.rating ? stars(t.rating) : ""}${last && last.feedback ? `<br>“${esc(last.feedback)}”` : ""}</div>`;
 
       return `
-        <article class="camp-card spot ${isNew(t) ? "is-new" : ""}" style="--i:${i}">
+        <article class="camp-card ${isNew(t) ? "is-new" : ""}" style="--i:${i}">
           <div class="camp-top"><span style="display:flex;gap:8px;align-items:center">${priorityChip(t.priority)}${isNew(t) ? '<span class="new-tag">NEW</span>' : ""}</span><span class="badge t-${t.status}">${TASK_LABEL[t.status]}</span></div>
           <h3>${esc(t.title)}</h3>
           <p class="app-for">For <b>${esc(c.title)}</b>${c.manager ? ` · ${esc(c.manager.organization || c.manager.name)}` : ""}</p>
@@ -185,13 +193,13 @@ function openSubmit(t) {
        <div class="previews" id="previews"></div>
      </div>
      <div class="field">
-       <label for="p_links">Links <span class="muted">(optional, one per line — e.g. a Facebook post)</span></label>
+       <label for="p_links">Links <span class="muted">(optional, one per line - e.g. a Facebook post)</span></label>
        <textarea id="p_links" style="min-height:70px" placeholder="https://facebook.com/..."></textarea>
      </div>
      <div id="pMsg" class="msg"></div>
      <div class="modal-actions">
        <button class="btn btn-light" data-close>Cancel</button>
-       <button class="btn btn-primary-grad" id="pSend">${META_ICONS.send}Submit for review</button>
+       <button class="btn btn-primary" id="pSend">${META_ICONS.send}Submit for review</button>
      </div>`,
     { wide: true }
   );
