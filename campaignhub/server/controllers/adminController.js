@@ -50,7 +50,7 @@ async function reviewVolunteer(req, res) {
 // MANAGERS (Req 17)
 // =========================================================
 
-// GET /api/admin/managers  — every manager with a summary of their campaigns
+// GET /api/admin/managers  - every manager with a summary of their campaigns
 async function listManagers(req, res) {
   try {
     const managers = await User.find({ role: "manager" }).sort({ createdAt: -1 });
@@ -123,7 +123,7 @@ async function removeManager(req, res) {
   }
 }
 
-// PATCH /api/admin/managers/:id/restore  — undo a removal (also brings back their campaigns)
+// PATCH /api/admin/managers/:id/restore  - undo a removal (also brings back their campaigns)
 async function restoreManager(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Manager not found" });

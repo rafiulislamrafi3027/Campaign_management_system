@@ -1,5 +1,5 @@
 // =========================================================
-// A very small PDF writer (one page, shapes + text) — no package needed.
+// A very small PDF writer (one page, shapes + text) - no package needed.
 //
 // Uses the standard PDF fonts (Helvetica, Times) that every PDF reader has built in,
 // so the file stays small (about 5 KB). Coordinates are in points (1/72 inch),

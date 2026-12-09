@@ -1,5 +1,5 @@
 // =========================================================
-// Smart Task Allocation (Req 9 — Complex Engineering Problem)
+// Smart Task Allocation (Req 9 - Complex Engineering Problem)
 //
 // For a new task, every volunteer ACCEPTED in the campaign gets a score out of 100:
 //
@@ -74,7 +74,7 @@ function ratingScore(volunteer) {
  * @param {Object}   task       { requiredSkill, deadline }
  * @param {Object}   campaign   { requiredSkills }
  * @param {Object[]} volunteers accepted volunteers (plain objects with skills, availability, avgRating)
- * @param {Object[]} tasks      all existing tasks of these volunteers (any campaign) — { assignedTo, status }
+ * @param {Object[]} tasks      all existing tasks of these volunteers (any campaign) - { assignedTo, status }
  * @returns {Object[]} sorted best first: { volunteer, score, parts, reasons }
  */
 function rankVolunteers(task, campaign, volunteers, tasks, today = new Date()) {

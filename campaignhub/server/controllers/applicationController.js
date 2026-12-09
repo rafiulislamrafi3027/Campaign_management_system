@@ -60,7 +60,7 @@ async function myApplications(req, res) {
   }
 }
 
-// DELETE /api/applications/:id  — withdraw (only while "applied")
+// DELETE /api/applications/:id  - withdraw (only while "applied")
 async function withdraw(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Application not found" });
@@ -81,7 +81,7 @@ async function withdraw(req, res) {
 // MANAGER
 // =========================================================
 
-// GET /api/applications/manager  — applications for all of this manager's campaigns
+// GET /api/applications/manager  - applications for all of this manager's campaigns
 async function managerApplications(req, res) {
   try {
     const campaigns = await Campaign.find({ manager: req.user._id, status: { $in: ["active", "completion_review", "completed"] } }).sort({

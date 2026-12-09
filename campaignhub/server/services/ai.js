@@ -1,12 +1,12 @@
 // =========================================================
 // Google Gemini API (Req 18–22)
 //
-// Uses the REST API directly with Node's built-in fetch — no extra package needed.
+// Uses the REST API directly with Node's built-in fetch - no extra package needed.
 // Settings in .env:
 //   GEMINI_API_KEY   your key from https://aistudio.google.com/apikey  (required)
 //   GEMINI_MODEL     default "gemini-3.5-flash-lite" (fast Flash-Lite model)
 //   GEMINI_FALLBACK_MODELS  optional, comma separated backups (default "gemini-3.1-flash-lite,gemini-3.5-flash")
-//   AI_TIMEOUT_MS    default 20000 (20 seconds) — total time for all tries
+//   AI_TIMEOUT_MS    default 20000 (20 seconds) - total time for all tries
 //
 // The API key is used only here on the server and is never sent to the browser (NFR 32).
 // =========================================================
@@ -102,7 +102,7 @@ async function callOnce({ model, parts, maxOutputTokens, timeoutMs }) {
 /**
  * Sends a prompt (and optional image) to Gemini and returns parsed JSON.
  * Reliability: if Google is busy or the answer is bad, it waits a moment and tries again,
- * then tries the backup models — all within the AI_TIMEOUT_MS time limit (NFR 30).
+ * then tries the backup models - all within the AI_TIMEOUT_MS time limit (NFR 30).
  * @param {Object} o
  * @param {string} o.prompt           instructions + data (text)
  * @param {Object} [o.image]          { mimeType, base64 }
@@ -141,7 +141,7 @@ async function generateJSON({ prompt, image, maxOutputTokens = 4096 }) {
       if (!(err instanceof AiError)) throw err;
       err.model = model;
       lastErr = err;
-      if (!RETRYABLE.has(err.code)) throw err; // wrong key etc. — trying again will not help
+      if (!RETRYABLE.has(err.code)) throw err; // wrong key etc. - trying again will not help
       // Short pause before the next try (longer after a rate limit)
       const pause = err.code === "quota" ? 1500 : err.code === "busy" ? 800 : 300;
       if (deadline - Date.now() > pause + 1500) await sleep(pause);

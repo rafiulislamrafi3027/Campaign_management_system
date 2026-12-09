@@ -108,7 +108,7 @@ async function recommend(req, res) {
   }
 }
 
-// GET /api/tasks/manager  — tasks of all this manager's active/completed campaigns
+// GET /api/tasks/manager  - tasks of all this manager's active/completed campaigns
 async function managerTasks(req, res) {
   try {
     const campaigns = await Campaign.find({ manager: req.user._id, status: { $in: ["active", "completion_review", "completed"] } }).sort({ startDate: 1 });
@@ -181,7 +181,7 @@ async function ownTask(req, res) {
   return { task, campaign };
 }
 
-// PUT /api/tasks/:id  — edit (only while nobody has started it)
+// PUT /api/tasks/:id  - edit (only while nobody has started it)
 async function updateTask(req, res) {
   try {
     const found = await ownTask(req, res);
@@ -211,7 +211,7 @@ async function updateTask(req, res) {
   }
 }
 
-// DELETE /api/tasks/:id  — only while not started
+// DELETE /api/tasks/:id  - only while not started
 async function deleteTask(req, res) {
   try {
     const found = await ownTask(req, res);
@@ -312,7 +312,7 @@ async function ownVolunteerTask(req, res) {
   return task;
 }
 
-// PATCH /api/tasks/:id/start  — pending -> in_progress
+// PATCH /api/tasks/:id/start  - pending -> in_progress
 async function startTask(req, res) {
   try {
     const task = await ownVolunteerTask(req, res);

@@ -18,7 +18,7 @@ const serverError = (res, err) => {
 };
 const idOf = (x) => String(x && x._id ? x._id : x);
 
-// GET /api/admin/reports — everything the Reports page shows
+// GET /api/admin/reports - everything the Reports page shows
 async function getReports(req, res) {
   try {
     const [campaigns, users, tasks, apps, expenses, certs] = await Promise.all([
@@ -185,7 +185,7 @@ async function getAudit(req, res) {
   }
 }
 
-// GET /api/admin/audit/export — the same list as CSV (max 5000 rows)
+// GET /api/admin/audit/export - the same list as CSV (max 5000 rows)
 async function exportAudit(req, res) {
   try {
     const rows = (await collect(req.query, 5000)).slice(0, 5000);

@@ -16,7 +16,7 @@ const serverError = (res, err) => {
 // Link printed on the certificate, e.g. http://localhost:5001/verify.html?code=CH-2026-7KQ4XM
 const verifyUrl = (req, code) => `${process.env.PUBLIC_URL || `${req.protocol}://${req.get("host")}`}/verify.html?code=${code}`;
 
-// GET /api/certificates/mine  — volunteer
+// GET /api/certificates/mine  - volunteer
 async function myCertificates(req, res) {
   try {
     const list = await Certificate.find({ volunteer: req.user._id }).sort({ issuedAt: -1 });
@@ -26,7 +26,7 @@ async function myCertificates(req, res) {
   }
 }
 
-// GET /api/certificates/campaign/:id  — the campaign's manager or the Admin
+// GET /api/certificates/campaign/:id  - the campaign's manager or the Admin
 async function campaignCertificates(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
@@ -42,7 +42,7 @@ async function campaignCertificates(req, res) {
   }
 }
 
-// POST /api/certificates/campaign/:id/issue  — Admin
+// POST /api/certificates/campaign/:id/issue  - Admin
 // For a completed campaign whose report the Admin verified (e.g. verified before certificates existed).
 // Safe to press again: volunteers who already have a certificate are skipped.
 async function issueCertificates(req, res) {
@@ -61,7 +61,7 @@ async function issueCertificates(req, res) {
   }
 }
 
-// GET /api/certificates/:id/pdf  — the volunteer, the campaign's manager, or the Admin
+// GET /api/certificates/:id/pdf  - the volunteer, the campaign's manager, or the Admin
 async function downloadPdf(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Certificate not found" });
@@ -85,7 +85,7 @@ async function downloadPdf(req, res) {
   }
 }
 
-// GET /api/certificates/verify/:code  — PUBLIC: anyone can check if a certificate is real
+// GET /api/certificates/verify/:code  - PUBLIC: anyone can check if a certificate is real
 async function verifyCertificate(req, res) {
   try {
     const code = String(req.params.code || "").trim().toUpperCase();
@@ -95,7 +95,7 @@ async function verifyCertificate(req, res) {
     const cert = await Certificate.findOne({ code });
     if (!cert) return res.status(404).json({ valid: false, message: "No certificate with this ID was found" });
 
-    // Only what is printed on the certificate — no email or phone
+    // Only what is printed on the certificate - no email or phone
     res.json({
       valid: true,
       certificate: {

@@ -36,7 +36,7 @@ function status(req, res) {
 }
 
 // =========================================================
-// (18) AI Task Planner — manager
+// (18) AI Task Planner - manager
 // POST /api/ai/task-plan   body: { campaign }
 // =========================================================
 async function taskPlan(req, res) {
@@ -55,7 +55,7 @@ async function taskPlan(req, res) {
     const first = new Date(Math.max(today.getTime(), new Date(c.startDate).getTime()));
     const last = new Date(c.endDate);
 
-    // Only campaign facts are sent — no names, emails or phone numbers (NFR 31)
+    // Only campaign facts are sent - no names, emails or phone numbers (NFR 31)
     const prompt = `You are helping a volunteer campaign manager in Bangladesh plan the work for a social campaign.
 Suggest between 4 and 8 practical tasks that volunteers can do for this campaign.
 
@@ -117,7 +117,7 @@ Answer ONLY with JSON in this exact shape:
 }
 
 // =========================================================
-// (19) AI Receipt Scanner — manager
+// (19) AI Receipt Scanner - manager
 // POST /api/ai/receipt   body: { image: "data:image/jpeg;base64,..." }
 // =========================================================
 async function scanReceipt(req, res) {
@@ -130,7 +130,7 @@ async function scanReceipt(req, res) {
 
     const today = iso(new Date());
     const prompt = `Read this shop receipt / invoice / money memo (it may be in Bangla or English, printed or handwritten).
-Extract these fields. If a field cannot be read with confidence, use null — never guess.
+Extract these fields. If a field cannot be read with confidence, use null - never guess.
 
 - title: a short description of what was bought or paid for, in English (max 60 characters)
 - amount: the TOTAL amount paid as a number (no currency symbol, no commas). Bangla digits must be converted to English digits.
@@ -162,7 +162,7 @@ Answer ONLY with JSON: {"title":null,"amount":null,"date":null,"vendor":null,"ca
 }
 
 // =========================================================
-// (20) AI Campaign Recommendation — volunteer
+// (20) AI Campaign Recommendation - volunteer
 // GET /api/ai/recommendations
 // =========================================================
 const recCache = new Map(); // userId -> { key, at, data } (saves AI calls; 30 minutes)
@@ -205,11 +205,11 @@ async function recommendations(req, res) {
     if (cached && cached.key === key && Date.now() - cached.at < 30 * 60 * 1000) return res.json({ ...cached.data, cached: true });
 
     if (!isConfigured()) {
-      const data = { items: build(skillFallback(user, campaigns), "skills"), source: "skills", note: "AI is not set up — showing campaigns that match your skills." };
+      const data = { items: build(skillFallback(user, campaigns), "skills"), source: "skills", note: "AI is not set up - showing campaigns that match your skills." };
       return res.json(data);
     }
 
-    // Only skills, availability and area are sent — no name, email or phone (NFR 31)
+    // Only skills, availability and area are sent - no name, email or phone (NFR 31)
     const list = campaigns.slice(0, 30).map((c) => ({
       id: String(c._id),
       title: c.title,
@@ -245,7 +245,7 @@ Answer ONLY with JSON: {"recommendations":[{"campaignId":"","reason":""}]}`;
     } catch (err) {
       // Req 21: if AI fails, the volunteer still gets useful suggestions
       await log(req, "campaign_recommendation", { ok: false, source: "fallback", ms: Date.now() - t0, error: err.message });
-      return res.json({ items: build(skillFallback(user, campaigns), "skills"), source: "skills", note: "AI is not available right now — showing campaigns that match your skills." });
+      return res.json({ items: build(skillFallback(user, campaigns), "skills"), source: "skills", note: "AI is not available right now - showing campaigns that match your skills." });
     }
   } catch (err) {
     aiFail(res, err);

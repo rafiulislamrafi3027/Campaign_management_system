@@ -6,7 +6,7 @@ const mongoose = require("mongoose");
 // The details are copied ("snapshot") so the certificate never changes later.
 const certificateSchema = new mongoose.Schema(
   {
-    code: { type: String, required: true, unique: true }, // e.g. CH-2026-7KQ4XM — used to verify
+    code: { type: String, required: true, unique: true }, // e.g. CH-2026-7KQ4XM - used to verify
     volunteer: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
     campaign: { type: mongoose.Schema.Types.ObjectId, ref: "Campaign", required: true },
 

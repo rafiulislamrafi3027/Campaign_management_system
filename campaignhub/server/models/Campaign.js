@@ -12,7 +12,7 @@ const photoSchema = new mongoose.Schema(
 );
 
 // Completion Report (Req 7, 2.7, 4.5): written by the Manager when the campaign ends, verified by the Admin.
-// "stats" is calculated by the system from tasks, applications and expenses — the Manager cannot type it.
+// "stats" is calculated by the system from tasks, applications and expenses - the Manager cannot type it.
 const completionSchema = new mongoose.Schema(
   {
     summary: { type: String, trim: true, maxlength: 3000 },

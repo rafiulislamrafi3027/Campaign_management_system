@@ -1,6 +1,6 @@
 const mongoose = require("mongoose");
 
-// Task workflow (Req 10 — proof-based verification):
+// Task workflow (Req 10 - proof-based verification):
 //   pending -> in_progress -> submitted -> completed
 //                                       -> revision_required -> in_progress -> submitted ...
 // Only the MANAGER can move a task to "completed".

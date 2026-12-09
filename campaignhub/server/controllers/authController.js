@@ -172,7 +172,7 @@ async function login(req, res) {
   }
 }
 
-// POST /api/auth/logout — removes the private-files cookie (the token itself lives in the browser)
+// POST /api/auth/logout - removes the private-files cookie (the token itself lives in the browser)
 function logout(req, res) {
   res.append("Set-Cookie", "ch_files=; Path=/uploads; HttpOnly; SameSite=Strict; Max-Age=0");
   res.json({ message: "Logged out" });

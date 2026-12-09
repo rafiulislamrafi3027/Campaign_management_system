@@ -1,5 +1,5 @@
 // =========================================================
-// Budget Utilization Monitoring (Req 11 — Complex Engineering Problem)
+// Budget Utilization Monitoring (Req 11 - Complex Engineering Problem)
 //
 //   Utilization Rate = Total logged expenses ÷ Approved budget × 100
 //

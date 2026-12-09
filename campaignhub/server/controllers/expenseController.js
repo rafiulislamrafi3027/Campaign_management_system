@@ -75,7 +75,7 @@ function saveReceipt(file) {
 // MANAGER
 // =========================================================
 
-// GET /api/expenses/manager  — budget summary + expenses for the manager's campaigns
+// GET /api/expenses/manager  - budget summary + expenses for the manager's campaigns
 async function managerExpenses(req, res) {
   try {
     const campaigns = await Campaign.find({ manager: req.user._id, status: { $in: TRACKED } }).sort({ startDate: 1 });
@@ -129,7 +129,7 @@ async function spentOn(campaignId) {
 
 // Adds a warning to the success message when the budget line is crossed
 function budgetMessage(base, before, after) {
-  if (after.status === "exceeded" && before.status !== "exceeded") return `${base}. ⚠ Budget exceeded — now at ${after.rate}% of the budget.`;
+  if (after.status === "exceeded" && before.status !== "exceeded") return `${base}. ⚠ Budget exceeded - now at ${after.rate}% of the budget.`;
   if (after.status === "warning" && before.status === "ok") return `${base}. Careful: ${after.rate}% of the budget is used.`;
   return base;
 }
@@ -202,7 +202,7 @@ async function deleteExpense(req, res) {
 // ADMIN (Req 4.4, 11, 16)
 // =========================================================
 
-// GET /api/expenses/admin  — every tracked campaign with its budget utilization
+// GET /api/expenses/admin  - every tracked campaign with its budget utilization
 async function adminSummary(req, res) {
   try {
     const campaigns = await Campaign.find({ status: { $in: TRACKED } }).populate("manager", "name organization").sort({ startDate: 1 });
@@ -232,7 +232,7 @@ async function adminSummary(req, res) {
   }
 }
 
-// GET /api/expenses/admin/:campaignId  — expense list of one campaign (read-only)
+// GET /api/expenses/admin/:campaignId  - expense list of one campaign (read-only)
 async function adminCampaignExpenses(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.campaignId)) return res.status(404).json({ message: "Campaign not found" });

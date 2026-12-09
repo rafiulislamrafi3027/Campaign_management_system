@@ -76,7 +76,7 @@ async function volunteerAlerts(user) {
     }
     // Deadline approaching (today or tomorrow) or already passed (Req 3.5)
     if (open && dueEnd < today) {
-      items.push({ type: "overdue", level: "danger", title: `Overdue: ${t.title}`, text: `Was due ${fmt(t.deadline)} — submit your proof as soon as possible`, link, at: t.deadline });
+      items.push({ type: "overdue", level: "danger", title: `Overdue: ${t.title}`, text: `Was due ${fmt(t.deadline)} - submit your proof as soon as possible`, link, at: t.deadline });
     } else if (open && dueEnd <= tomorrowEnd) {
       const isToday = dueEnd <= endOfDay(today);
       items.push({ type: "due_soon", level: "warn", title: `Due ${isToday ? "today" : "tomorrow"}: ${t.title}`, text: camp, link, at: t.deadline });
@@ -165,22 +165,22 @@ async function managerAlerts(user) {
     }
     if (c.status === "rejected") {
       campaignBadge++;
-      items.push({ type: "rejected", level: "warn", title: `Rejected: ${c.title}`, text: c.rejectionReason ? `“${c.rejectionReason}” — edit and resubmit` : "Edit and resubmit", link: "/manager/campaigns.html", at: c.reviewedAt });
+      items.push({ type: "rejected", level: "warn", title: `Rejected: ${c.title}`, text: c.rejectionReason ? `“${c.rejectionReason}” - edit and resubmit` : "Edit and resubmit", link: "/manager/campaigns.html", at: c.reviewedAt });
     }
     // Completion report (Req 7, 2.7, 4.5)
     const rep = c.completionReport;
     if (c.status === "active" && rep && rep.status === "returned") {
       campaignBadge++;
-      items.push({ type: "report_returned", level: "warn", title: `Completion report sent back: ${c.title}`, text: rep.reviewComment ? `“${rep.reviewComment}” — fix and send again` : "Fix and send again", link: "/manager/campaigns.html", at: rep.reviewedAt });
+      items.push({ type: "report_returned", level: "warn", title: `Completion report sent back: ${c.title}`, text: rep.reviewComment ? `“${rep.reviewComment}” - fix and send again` : "Fix and send again", link: "/manager/campaigns.html", at: rep.reviewedAt });
     } else if (c.status === "active" && endOfDay(c.endDate) < today) {
       campaignBadge++;
-      items.push({ type: "report_due", level: "warn", title: `Campaign ended: ${c.title}`, text: `Ended ${fmt(c.endDate)} — send the completion report to the Admin`, link: "/manager/campaigns.html", at: c.endDate });
+      items.push({ type: "report_due", level: "warn", title: `Campaign ended: ${c.title}`, text: `Ended ${fmt(c.endDate)} - send the completion report to the Admin`, link: "/manager/campaigns.html", at: c.endDate });
     }
     if (c.status === "completion_review") {
       items.push({ type: "report_waiting", level: "info", title: `Report under review: ${c.title}`, text: "The Admin is checking your completion report.", link: "/manager/campaigns.html", at: rep && rep.submittedAt });
     }
     if (c.status === "completed" && rep && unseen(c.completedAt, user, "campaigns")) {
-      items.push({ type: "report_approved", level: "success", title: `Completed: ${c.title}`, text: rep.reviewComment ? `Admin verified the report — “${rep.reviewComment}”` : "The Admin verified your completion report.", link: "/manager/campaigns.html", at: c.completedAt });
+      items.push({ type: "report_approved", level: "success", title: `Completed: ${c.title}`, text: rep.reviewComment ? `Admin verified the report - “${rep.reviewComment}”` : "The Admin verified your completion report.", link: "/manager/campaigns.html", at: c.completedAt });
     }
     if (c.status === "removed" && unseen(c.removedAt, user, "campaigns")) {
       items.push({ type: "removed", level: "danger", title: `Removed by Admin: ${c.title}`, text: c.removalReason || "", link: "/manager/campaigns.html", at: c.removedAt });
@@ -192,7 +192,7 @@ async function managerAlerts(user) {
   const budgets = await budgetStatus(campaigns);
   for (const { c, u } of budgets) {
     if (u.status === "exceeded") {
-      items.push({ type: "budget_exceeded", level: "danger", title: `Budget exceeded: ${c.title}`, text: `${money(u.spent)} spent of ${money(u.budget)} (${u.rate}%) — ${money(-u.remaining)} over`, link: "/manager/expenses.html" });
+      items.push({ type: "budget_exceeded", level: "danger", title: `Budget exceeded: ${c.title}`, text: `${money(u.spent)} spent of ${money(u.budget)} (${u.rate}%) - ${money(-u.remaining)} over`, link: "/manager/expenses.html" });
     } else if (u.status === "warning") {
       items.push({ type: "budget_warning", level: "warn", title: `${u.rate}% of the budget used: ${c.title}`, text: `${money(u.remaining)} left of ${money(u.budget)}`, link: "/manager/expenses.html" });
     }
@@ -230,7 +230,7 @@ async function adminAlerts() {
   return { badges: { volunteers: pendingVols.length, campaigns: waiting.length + reports.length, budgets: over.length }, items };
 }
 
-// Most urgent first: danger, warn, new, success, info, muted — then newest first
+// Most urgent first: danger, warn, new, success, info, muted - then newest first
 const ORDER = { danger: 0, warn: 1, new: 2, success: 3, info: 4, muted: 5 };
 
 async function getAlerts(req, res) {

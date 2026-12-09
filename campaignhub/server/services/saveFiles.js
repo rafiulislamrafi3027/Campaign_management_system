@@ -28,7 +28,7 @@ function saveProofFiles(files = [], { folder = "proofs", maxFiles = MAX_FILES } 
   if (files.length > maxFiles) throw new FileError(`You can upload at most ${maxFiles} file${maxFiles === 1 ? "" : "s"}`);
   const UPLOAD_DIR = path.join(UPLOAD_ROOT, folder);
 
-  // Check every file first, then save — so nothing is saved if one file is bad
+  // Check every file first, then save - so nothing is saved if one file is bad
   const ready = files.map((f) => {
     const m = /^data:([\w/+.-]+);base64,(.+)$/.exec(String(f.data || ""));
     if (!m) throw new FileError(`"${f.name}" could not be read`);

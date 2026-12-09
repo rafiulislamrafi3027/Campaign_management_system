@@ -5,10 +5,10 @@ const { auth, allowRoles, verifiedOnly } = require("../middleware/auth");
 // Every campaign route needs a logged-in user
 router.use(auth);
 
-// Volunteers (verified only) — browse active campaigns
+// Volunteers (verified only) - browse active campaigns
 router.get("/active", verifiedOnly, c.listActiveCampaigns);
 
-// Admin — review campaigns
+// Admin - review campaigns
 router.get("/admin", allowRoles("admin"), c.adminListCampaigns);
 router.patch("/:id/review", allowRoles("admin"), c.reviewCampaign);
 router.patch("/:id/remove", allowRoles("admin"), c.removeCampaign);
@@ -17,7 +17,7 @@ router.delete("/:id/permanent", allowRoles("admin"), c.deleteCampaignPermanently
 router.get("/:id/completion/admin", allowRoles("admin"), c.adminGetCompletion);
 router.patch("/:id/completion/review", allowRoles("admin"), c.reviewCompletion);
 
-// Manager — own campaigns
+// Manager - own campaigns
 router.get("/mine", allowRoles("manager"), c.getMyCampaigns);
 router.post("/", allowRoles("manager"), c.createCampaign);
 router.put("/:id", allowRoles("manager"), c.updateCampaign);

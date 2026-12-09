@@ -21,7 +21,7 @@ const auditSchema = new mongoose.Schema(
 auditSchema.index({ createdAt: -1 });
 auditSchema.index({ category: 1, createdAt: -1 });
 
-// Block every kind of change or delete — the log can only grow
+// Block every kind of change or delete - the log can only grow
 const blocked = function (next) {
   next(new Error("The audit log is read-only"));
 };

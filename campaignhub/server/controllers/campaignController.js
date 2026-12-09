@@ -74,7 +74,7 @@ function serverError(res, err) {
 // MANAGER
 // =========================================================
 
-// POST /api/campaigns  — create a draft
+// POST /api/campaigns  - create a draft
 async function createCampaign(req, res) {
   try {
     const data = pickFields(req.body);
@@ -89,7 +89,7 @@ async function createCampaign(req, res) {
   }
 }
 
-// GET /api/campaigns/mine  — the manager's own campaigns
+// GET /api/campaigns/mine  - the manager's own campaigns
 async function getMyCampaigns(req, res) {
   try {
     const campaigns = await Campaign.find({ manager: req.user._id }).sort({ updatedAt: -1 });
@@ -99,7 +99,7 @@ async function getMyCampaigns(req, res) {
   }
 }
 
-// PUT /api/campaigns/:id  — edit (only draft or rejected)
+// PUT /api/campaigns/:id  - edit (only draft or rejected)
 async function updateCampaign(req, res) {
   try {
     const campaign = await findOwn(req, res);
@@ -124,7 +124,7 @@ async function updateCampaign(req, res) {
   }
 }
 
-// DELETE /api/campaigns/:id  — only draft or rejected
+// DELETE /api/campaigns/:id  - only draft or rejected
 async function deleteCampaign(req, res) {
   try {
     const campaign = await findOwn(req, res);
@@ -140,7 +140,7 @@ async function deleteCampaign(req, res) {
   }
 }
 
-// PATCH /api/campaigns/:id/submit  — draft/rejected -> submitted
+// PATCH /api/campaigns/:id/submit  - draft/rejected -> submitted
 async function submitCampaign(req, res) {
   try {
     const campaign = await findOwn(req, res);
@@ -163,7 +163,7 @@ async function submitCampaign(req, res) {
   }
 }
 
-// PATCH /api/campaigns/:id/activate  — approved -> active (visible to volunteers)
+// PATCH /api/campaigns/:id/activate  - approved -> active (visible to volunteers)
 async function activateCampaign(req, res) {
   try {
     const campaign = await findOwn(req, res);
@@ -187,7 +187,7 @@ async function activateCampaign(req, res) {
 //                                                        --(Admin sends back)--> active
 // =========================================================
 
-// GET /api/campaigns/:id/completion  — Manager: live statistics + open tasks before writing the report
+// GET /api/campaigns/:id/completion  - Manager: live statistics + open tasks before writing the report
 async function getCompletion(req, res) {
   try {
     const campaign = await findOwn(req, res);
@@ -219,7 +219,7 @@ async function submitCompletion(req, res) {
       return res.status(400).json({ message: "Enter how many people were actually helped (a whole number, 0 or more)" });
     }
 
-    // Every task must be finished (verified) first — no open work left behind
+    // Every task must be finished (verified) first - no open work left behind
     const { stats, openTasks } = await completionStats(campaign);
     if (openTasks.length) {
       return res.status(400).json({
@@ -269,7 +269,7 @@ async function submitCompletion(req, res) {
 // ADMIN
 // =========================================================
 
-// GET /api/campaigns/admin?status=submitted  — all campaigns except drafts
+// GET /api/campaigns/admin?status=submitted  - all campaigns except drafts
 async function adminListCampaigns(req, res) {
   try {
     const filter = { status: { $ne: "draft" } }; // drafts are private to the manager
@@ -316,7 +316,7 @@ async function reviewCampaign(req, res) {
   }
 }
 
-// PATCH /api/campaigns/:id/remove   body: { reason }  — Admin removes a campaign (Req 17)
+// PATCH /api/campaigns/:id/remove   body: { reason }  - Admin removes a campaign (Req 17)
 async function removeCampaign(req, res) {
   try {
     const { reason } = req.body;
@@ -343,7 +343,7 @@ async function removeCampaign(req, res) {
   }
 }
 
-// PATCH /api/campaigns/:id/restore  — undo a removal
+// PATCH /api/campaigns/:id/restore  - undo a removal
 async function restoreCampaign(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
@@ -366,7 +366,7 @@ async function restoreCampaign(req, res) {
   }
 }
 
-// DELETE /api/campaigns/:id/permanent  — delete a REMOVED campaign and all its applications for good
+// DELETE /api/campaigns/:id/permanent  - delete a REMOVED campaign and all its applications for good
 async function deleteCampaignPermanently(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
@@ -388,7 +388,7 @@ async function deleteCampaignPermanently(req, res) {
   }
 }
 
-// GET /api/campaigns/:id/completion/admin  — Admin: the report + all tasks with their proof
+// GET /api/campaigns/:id/completion/admin  - Admin: the report + all tasks with their proof
 async function adminGetCompletion(req, res) {
   try {
     if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
@@ -476,7 +476,7 @@ async function reviewCompletion(req, res) {
 // VOLUNTEER (and everyone logged in)
 // =========================================================
 
-// GET /api/campaigns/active  — only active campaigns (Req 3.1)
+// GET /api/campaigns/active  - only active campaigns (Req 3.1)
 async function listActiveCampaigns(req, res) {
   try {
     const campaigns = await Campaign.find({ status: "active" })

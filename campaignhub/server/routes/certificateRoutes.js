@@ -2,7 +2,7 @@ const router = require("express").Router();
 const c = require("../controllers/certificateController");
 const { auth, allowRoles } = require("../middleware/auth");
 
-// PUBLIC — anyone (an employer, the university) can check a certificate ID
+// PUBLIC - anyone (an employer, the university) can check a certificate ID
 router.get("/verify/:code", c.verifyCertificate);
 
 // Everything below needs a logged-in user
