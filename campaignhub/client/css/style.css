@@ -451,7 +451,7 @@ th.right, td.right { text-align: right; }
 .camp-card:has(.cat-tag[data-cat="Awareness"])   { border-top-color: #9a74e0; }
 .camp-card:has(.cat-tag[data-cat="Fundraising"]) { border-top-color: #3aa1b5; }
 .camp-card h3 { font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.35; }
-.camp-desc { font-size: 13.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.camp-desc { font-size: 13.5px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .camp-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 13px; color: #374151; }
 .camp-meta span { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .camp-meta svg { width: 14px; height: 14px; color: var(--dim); flex-shrink: 0; }
@@ -529,7 +529,7 @@ th.right, td.right { text-align: right; }
 .camp-summary .item.active { border-color: var(--primary); background: var(--primary-light); }
 .camp-summary .item h4 { font-size: 14px; color: var(--text); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .camp-summary .item .budget-meter + * { margin: 0; }
-#summary .item h4 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+#summary .item h4 { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 
 /* Apply box inside the campaign modal */
 .apply-box { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
@@ -736,7 +736,7 @@ a.btn-light, a.btn-light:hover { color: var(--text); }
 .alert-item .a-ico { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; }
 .alert-item .a-ico svg { width: 16px; height: 16px; }
 .alert-item .a-body strong { display: block; color: var(--text); font-size: 14px; font-weight: 600; }
-.alert-item .a-body small { color: var(--muted); font-size: 12.5px; margin-top: 1px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.alert-item .a-body small { color: var(--muted); font-size: 12.5px; margin-top: 1px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; }
 .alert-item .a-time { font-size: 12px; color: var(--dim); white-space: nowrap; }
 .alert-item .a-go { color: var(--dim); }
 .alert-item:hover .a-go { color: var(--text); }
