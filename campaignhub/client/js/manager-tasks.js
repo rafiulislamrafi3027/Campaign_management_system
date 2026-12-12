@@ -16,15 +16,21 @@ let tasks = [];
 let currentCampaign = "";
 let currentTab = "all";
 
+// Tasks can be planned while a campaign is a draft (Req 27) and changed again after approval
+const PLANNING = ["draft", "rejected", "approved", "active"];
+const canAssign = (c) => c && c.status === "active" && c.acceptedVolunteers > 0;
+const fromUrl = new URLSearchParams(location.search).get("campaign");
+if (fromUrl) currentCampaign = fromUrl;
+
 const isOverdue = (t) => t.status !== "completed" && new Date(t.deadline).setHours(23, 59, 59, 999) < Date.now();
 
 async function load() {
   try {
     const data = await api("/tasks/manager");
     campaigns = data.campaigns;
-    tasks = data.tasks.filter((t) => t.assignedTo && t.campaign);
+    tasks = data.tasks.filter((t) => t.campaign);
     if (!currentCampaign || !campaigns.find((c) => c._id === currentCampaign)) {
-      currentCampaign = (campaigns.find((c) => c.status === "active") || campaigns[0] || {})._id || "";
+      currentCampaign = (campaigns.find((c) => c.status === "active") || campaigns.find((c) => PLANNING.includes(c.status)) || campaigns[0] || {})._id || "";
     }
     // Open the review tab first if something is waiting
     if (currentTab === "all" && visible().some((t) => t.status === "submitted")) currentTab = "submitted";
@@ -40,8 +46,8 @@ function renderAll() {
   renderTabs();
   render();
   const c = campaigns.find((x) => x._id === currentCampaign);
-  newBtn.disabled = !c || c.status !== "active" || !c.acceptedVolunteers;
-  newBtn.title = !c ? "No active campaign" : c.status !== "active" ? (c.status === "completion_review" ? "The completion report is under review" : "This campaign is completed") : !c.acceptedVolunteers ? "Accept volunteers first (Applications page)" : "";
+  newBtn.disabled = !c || !PLANNING.includes(c.status);
+  newBtn.title = !c ? "Create a campaign first" : c.status === "submitted" ? "Waiting for Admin approval - tasks are locked during the review" : !PLANNING.includes(c.status) ? "This campaign's tasks can no longer be changed" : "";
   const ab = document.getElementById("aiBtn");
   if (ab) { ab.disabled = newBtn.disabled; ab.title = newBtn.title || "Let AI suggest tasks for this campaign"; }
 }
@@ -62,8 +68,8 @@ function renderSummary() {
   if (!campaigns.length) {
     summaryEl.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
-        <h3>No active campaigns</h3>
-        <p>Make a campaign active and accept volunteers before creating tasks.</p>
+        <h3>No campaigns yet</h3>
+        <p>Create a campaign first, then plan its tasks here.</p>
         <a class="btn btn-primary" href="/manager/campaigns.html">Go to My Campaigns</a>
       </div>`;
     return;
@@ -76,12 +82,12 @@ function renderSummary() {
       const waiting = own.filter((t) => t.status === "submitted").length;
       return `
         <div class="item ${currentCampaign === c._id ? "active" : ""}" data-camp="${c._id}" style="animation-delay:${i * 60}ms">
-          <h4 title="${esc(c.title)}">${esc(c.title)} ${["completed", "completion_review"].includes(c.status) ? `<span class="badge ${c.status}" style="margin-left:6px">${STATUS_LABEL[c.status]}</span>` : ""}</h4>
+          <h4 title="${esc(c.title)}">${esc(c.title)} ${c.status !== "active" ? `<span class="badge ${c.status}" style="margin-left:6px">${STATUS_LABEL[c.status]}</span>` : ""}</h4>
           <div class="capacity ${own.length && done === own.length ? "full" : ""}">
             <div class="bar"><i style="width:${pct}%"></i></div>
             <span><b>${done}</b> / ${own.length} verified</span>
           </div>
-          <span class="muted" style="font-size:12px">${c.acceptedVolunteers} volunteer${c.acceptedVolunteers === 1 ? "" : "s"} · ${waiting} waiting for review</span>
+          <span class="muted" style="font-size:12px">${c.status === "active" ? `${c.acceptedVolunteers} volunteer${c.acceptedVolunteers === 1 ? "" : "s"} · ${waiting} waiting for review` : PLANNING.includes(c.status) ? `${own.length} task${own.length === 1 ? "" : "s"} planned` : "Tasks locked"}</span>
         </div>`;
     })
     .join("");
@@ -119,7 +125,7 @@ function render() {
   const list = visible().filter(
     (t) =>
       (currentTab === "all" || t.status === currentTab) &&
-      searchMatch(t.title, t.assignedTo && t.assignedTo.name, t.campaign && t.campaign.title)
+      searchMatch(t.title, t.assignedTo ? t.assignedTo.name : "not assigned", t.campaign && t.campaign.title)
   );
   if (!list.length && searchText()) {
     grid.innerHTML = searchEmptyHTML();
@@ -130,8 +136,8 @@ function render() {
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>${currentTab === "all" ? "No tasks yet" : "Nothing here"}</h3>
-        <p>${currentTab !== "all" ? "Tasks with this status will appear here." : c && !c.acceptedVolunteers ? "Accept some volunteers on the Applications page first." : "Create the first task - the system will suggest the best volunteer."}</p>
-        ${currentTab === "all" && c && c.acceptedVolunteers && c.status === "active" ? `<button class="btn btn-primary" onclick="openCreate()">${META_ICONS.plus}Create task</button>` : ""}
+        <p>${currentTab !== "all" ? "Tasks with this status will appear here." : c && c.status !== "active" ? "Plan the work first: add the tasks this campaign needs. Volunteers are assigned after the campaign is live." : "Add a task - the system will suggest the best volunteer."}</p>
+        ${currentTab === "all" && c && PLANNING.includes(c.status) ? `<button class="btn btn-primary" onclick="openCreate()">${META_ICONS.plus}Add task</button>` : ""}
       </div>`;
     return;
   }
@@ -142,8 +148,11 @@ function render() {
       const last = t.submissions[t.submissions.length - 1];
       let actions = `<button class="btn btn-light btn-sm" data-act="view" data-id="${t._id}">${META_ICONS.eye}Details</button>`;
       if (t.status === "submitted") actions = `<button class="btn btn-primary btn-sm" data-act="review" data-id="${t._id}">${META_ICONS.eye}Review proof</button>`;
-      if (t.status === "pending")
-        actions += `<button class="btn btn-light btn-sm" data-act="edit" data-id="${t._id}">${META_ICONS.edit}Edit</button>
+      const tc = campaigns.find((x) => x._id === t.campaign._id);
+      const editable = t.status === "pending" && tc && PLANNING.includes(tc.status);
+      if (!v && canAssign(tc)) actions = `<button class="btn btn-primary btn-sm" data-act="edit" data-id="${t._id}">${ICONS.users}Assign volunteer</button>`;
+      if (editable)
+        actions += `${v || !canAssign(tc) ? `<button class="btn btn-light btn-sm" data-act="edit" data-id="${t._id}">${META_ICONS.edit}Edit</button>` : ""}
                     <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${t._id}">${META_ICONS.trash}Delete</button>`;
       return `
         <article class="camp-card" style="--i:${i}">
@@ -153,8 +162,10 @@ function render() {
           </div>
           <h3>${esc(t.title)}</h3>
           ${t.description ? `<p class="camp-desc">${esc(t.description)}</p>` : ""}
-          <div class="assignee"><div class="avatar sm">${esc(initials(v.name))}</div>
-            <div>${esc(v.name)}<small>${esc(v.availability || "")}${v.avgRating ? ` · ${v.avgRating.toFixed(1)}★` : ""}</small></div></div>
+          ${v
+            ? `<div class="assignee"><div class="avatar sm">${esc(initials(v.name))}</div>
+            <div>${esc(v.name)}<small>${esc(v.availability || "")}${v.avgRating ? ` · ${v.avgRating.toFixed(1)}★` : ""}</small></div></div>`
+            : `<div class="assignee unassigned"><div class="avatar sm">?</div><div>Not assigned yet<small>${tc && tc.status === "active" ? (tc.acceptedVolunteers ? "Choose a volunteer" : "Accept volunteers first") : "Assigned after the campaign is live"}</small></div></div>`}
           <div class="task-meta">
             ${deadlineLabel(t.deadline, t.status)}
             ${t.requiredSkill ? `<span class="chip">${esc(t.requiredSkill)}</span>` : ""}
@@ -202,8 +213,8 @@ aiBtn.addEventListener("click", openPlanner);
 
 function openPlanner() {
   const c = campaigns.find((x) => x._id === currentCampaign);
-  if (!c || c.status !== "active") return toast("Choose an active campaign first", "error");
-  if (!c.acceptedVolunteers) return toast("Accept some volunteers first (Applications page)", "error");
+  if (!c || !PLANNING.includes(c.status)) return toast("Choose a campaign that is not under review", "error");
+  const assign = canAssign(c);
 
   let plan = [];
   let logId = null;
@@ -258,14 +269,14 @@ function openPlanner() {
             <p>${esc(t.description)}</p>
             <div class="task-meta">${t.requiredSkill ? `<span class="chip">${esc(t.requiredSkill)}</span>` : ""}<span class="due">${META_ICONS.cal}Due ${formatDate(t.deadline)}</span></div>
           </div>
-          ${used.has(i) ? `<span class="badge t-completed">Created</span>` : `<button class="btn btn-light btn-sm" data-use="${i}">${META_ICONS.edit}Review &amp; assign</button>`}
+          ${used.has(i) ? `<span class="badge t-completed">Created</span>` : `<button class="btn btn-light btn-sm" data-use="${i}">${META_ICONS.edit}${assign ? "Review &amp; assign" : "Review &amp; add"}</button>`}
         </div>`
         )
         .join("")}</div>
       <div class="modal-actions">
-        <span class="muted" style="font-size:12.5px;margin-right:auto">"Assign selected" gives each task to its BEST MATCH volunteer.</span>
+        <span class="muted" style="font-size:12.5px;margin-right:auto">${assign ? '"Assign selected" gives each task to its BEST MATCH volunteer.' : "Volunteers are assigned later, after the campaign is live."}</span>
         <button class="btn btn-light" data-close>Close</button>
-        <button class="btn btn-primary" id="bulkBtn">${META_ICONS.send}Assign selected</button>
+        <button class="btn btn-primary" id="bulkBtn">${META_ICONS.send}${assign ? "Assign selected" : "Add selected"}</button>
       </div>`;
     const body = modal.querySelector("#aiBody");
     body.querySelector("[data-close]").addEventListener("click", () => modal.close());
@@ -297,19 +308,23 @@ function openPlanner() {
     let ok = 0;
     for (const i of picks) {
       const t = plan[i];
-      btn.innerHTML = `Assigning ${ok + 1} of ${picks.length}...`;
+      btn.innerHTML = `${assign ? "Assigning" : "Adding"} ${ok + 1} of ${picks.length}...`;
       try {
-        const q = new URLSearchParams({ campaign: c._id, skill: t.requiredSkill, deadline: t.deadline });
-        const rec = await api(`/tasks/recommend?${q}`);
-        if (!rec.candidates.length) throw new Error("No accepted volunteers");
-        await api("/tasks", { method: "POST", body: { campaign: c._id, ...t, assignedTo: rec.candidates[0].volunteer._id } });
+        let assignedTo;
+        if (assign) {
+          const q = new URLSearchParams({ campaign: c._id, skill: t.requiredSkill, deadline: t.deadline });
+          const rec = await api(`/tasks/recommend?${q}`);
+          if (!rec.candidates.length) throw new Error("No accepted volunteers");
+          assignedTo = rec.candidates[0].volunteer._id;
+        }
+        await api("/tasks", { method: "POST", body: { campaign: c._id, ...t, assignedTo } });
         used.add(i);
         ok++;
       } catch (err) {
         toast(`"${t.title}": ${err.message}`, "error");
       }
     }
-    if (ok) toast(`${ok} task${ok > 1 ? "s" : ""} assigned to the best-matching volunteers`);
+    if (ok) toast(assign ? `${ok} task${ok > 1 ? "s" : ""} assigned to the best-matching volunteers` : `${ok} task${ok > 1 ? "s" : ""} added`);
     loadAlerts();
     draw();
   }
@@ -328,14 +343,15 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
   const maxDate = toInputDate(c.endDate);
   const pre = existing || prefill;
   const defDeadline = pre && pre.deadline ? toInputDate(pre.deadline) : toInputDate(new Date(Math.max(Date.now(), new Date(c.startDate).getTime())));
-  let selected = existing ? existing.assignedTo._id : "";
+  let selected = existing && existing.assignedTo ? existing.assignedTo._id : "";
+  const assign = canAssign(c); // volunteers can be chosen only once the campaign is live
   let saved = false;
 
   const modal = openModal(
     `
     <h3>${existing ? "Edit task" : "New task"} · <span class="muted" style="font-weight:600">${esc(c.title)}</span>${prefill ? ' <span class="ai-tag">AI suggestion</span>' : ""}</h3>
-    <p>Fill in the task. The list on the right ranks your accepted volunteers for it.</p>
-    <div class="task-create">
+    <p>${assign ? "Fill in the task. The list on the right ranks your accepted volunteers for it." : c.status === "active" ? "No volunteers are accepted yet. Save the task now and assign it after you accept volunteers." : "Plan the task now. You will assign a volunteer after the campaign is approved and live."}</p>
+    <div class="task-create ${assign ? "" : "no-suggest"}">
       <form id="taskForm">
         <div class="field">
           <label for="t_title">Task title *</label>
@@ -363,10 +379,10 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
         <div id="formMsg" class="msg"></div>
         <div class="modal-actions">
           <button type="button" class="btn btn-light" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary" id="saveBtn">${existing ? "Save changes" : META_ICONS.send + "Assign task"}</button>
+          <button type="submit" class="btn btn-primary" id="saveBtn">${existing && existing.assignedTo ? "Save changes" : assign ? META_ICONS.send + "Assign task" : existing ? "Save changes" : META_ICONS.plus + "Add task"}</button>
         </div>
       </form>
-      <div class="suggest">
+      <div class="suggest" ${assign ? "" : "hidden"}>
         <h4>${NAV_ICONS.chart} Smart suggestions</h4>
         <p class="hint">Click a volunteer to assign. Score = 50% skill + 20% availability + 15% verified completion + 15% rating.</p>
         <div class="cand-list" id="cands"><div class="skel" style="height:80px"></div><div class="skel" style="height:80px"></div></div>
@@ -434,14 +450,14 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
     selected = el.dataset.v;
     drawCandidates();
   });
-  refresh();
+  if (assign) refresh();
   modal.querySelector("#t_title").focus();
 
   modal.querySelector("#taskForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const msg = modal.querySelector("#formMsg");
     const btn = modal.querySelector("#saveBtn");
-    if (!selected) return showMessage(msg, "Choose a volunteer from the list");
+    if (assign && !selected) return showMessage(msg, "Choose a volunteer from the list");
     const body = {
       campaign: c._id,
       title: modal.querySelector("#t_title").value.trim(),
@@ -449,7 +465,7 @@ function openCreate(existing = null, prefill = null, onSaved = null) {
       requiredSkill: skillEl.value.trim(),
       priority: modal.querySelector("#t_prio").value,
       deadline: deadlineEl.value,
-      assignedTo: selected,
+      assignedTo: assign ? selected : undefined,
     };
     btn.disabled = true;
     showMessage(msg, "");

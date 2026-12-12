@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Payments | CampaignHub</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar" id="sidebar"></aside>
+
+    <div class="main">
+      <header class="topbar">
+        <div>
+          <p class="crumb">Admin Panel</p>
+          <h1>Payments</h1>
+        </div>
+        <div class="user-chip">
+          <div class="meta"><strong id="who"></strong><small id="whoRole"></small></div>
+          <div class="avatar" id="avatar"></div>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="stats" id="payStats"></section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>Manager packages</h2>
+              <p>Campaigns of managers without a running package are hidden from the website.</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Manager</th><th>Organization</th><th>Package</th><th>Valid until</th></tr></thead>
+              <tbody id="mgrRows"><tr class="skeleton"><td colspan="4"><div class="skel"></div></td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>All payments</h2>
+              <p>Package fees from managers and donations from the public.</p>
+            </div>
+            <div class="tabs" id="payTabs"></div>
+          </div>
+          <div class="toolbar">
+            <div class="input-wrap grow">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input type="search" id="pageSearch" placeholder="Search by name, campaign or transaction ID..." aria-label="Search payments" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Date</th><th>Type</th><th>From</th><th>For</th><th>Paid with</th><th>Transaction ID</th><th class="right">Amount</th></tr></thead>
+              <tbody id="payRows"><tr class="skeleton"><td colspan="7"><div class="skel"></div></td></tr></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/admin-payments.js"></script>
+</body>
+</html>

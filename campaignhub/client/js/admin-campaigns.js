@@ -6,9 +6,11 @@ if (admin) {
 
 const grid = document.getElementById("grid");
 const tabsEl = document.getElementById("tabs");
-const TABS = ["submitted", "completion_review", "approved", "active", "rejected", "completed", "removed", "all"];
+// "completion_review" is an old state (managers now complete campaigns themselves); its tab shows only if one exists
+const ALL_TABS = ["submitted", "completion_review", "approved", "active", "rejected", "completed", "removed", "all"];
+let TABS = ALL_TABS.filter((t) => t !== "completion_review");
 let campaigns = [];
-let currentTab = TABS.includes(new URLSearchParams(location.search).get("tab")) ? new URLSearchParams(location.search).get("tab") : "submitted";
+let currentTab = ALL_TABS.includes(new URLSearchParams(location.search).get("tab")) ? new URLSearchParams(location.search).get("tab") : "submitted";
 
 async function load() {
   try {
@@ -35,6 +37,7 @@ function updateStats() {
 
 function renderTabs() {
   const counts = countBy(campaigns);
+  TABS = ALL_TABS.filter((t) => t !== "completion_review" || currentTab === t || campaigns.some((c) => c.status === "completion_review"));
   tabsEl.innerHTML = TABS.map(
     (t) => `<button class="tab ${t === currentTab ? "active" : ""}" data-tab="${t}">
               ${t === "all" ? "All" : STATUS_LABEL[t]} <span class="count">${counts[t] || 0}</span>
@@ -64,7 +67,7 @@ function render() {
     grid.innerHTML = `
       <div class="empty-box">${ICONS.inbox}
         <h3>Nothing here</h3>
-        <p>${currentTab === "submitted" ? "No campaigns are waiting for review right now." : currentTab === "completion_review" ? "No completion reports are waiting right now." : "No campaigns with this status."}</p>
+        <p>${currentTab === "submitted" ? "No campaigns are waiting for review right now." : currentTab === "completion_review" ? "No campaigns in this old state." : "No campaigns with this status."}</p>
       </div>`;
     return;
   }
@@ -76,8 +79,8 @@ function render() {
       if (c.status === "submitted")
         actions = `<button class="btn btn-success btn-sm" data-act="approve" data-id="${c._id}">${ICONS.check}Approve</button>
                    <button class="btn btn-outline-danger btn-sm" data-act="reject" data-id="${c._id}">${ICONS.x}Reject</button>`;
-      else if (c.status === "completion_review")
-        actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${NAV_ICONS.file}Review report</button>`;
+      else if (c.status === "completion_review" || (c.status === "completed" && c.completionReport))
+        actions = `<button class="btn btn-light btn-sm" data-act="report" data-id="${c._id}">${NAV_ICONS.file}View report</button>`;
       else if (c.status === "removed")
         actions = `<button class="btn btn-light btn-sm" data-act="restore" data-id="${c._id}">${META_ICONS.restore}Restore</button>
                    <button class="btn btn-danger btn-sm" data-act="purge" data-id="${c._id}">${META_ICONS.trash}Delete permanently</button>`;
@@ -95,7 +98,7 @@ function render() {
           ${campaignMeta(c)}
           ${c.status === "rejected" ? `<div class="camp-note warn"><strong>Reason:</strong> ${esc(c.rejectionReason)}</div>` : ""}
           ${c.status === "removed" ? `<div class="camp-note warn"><strong>Removed:</strong> ${esc(c.removalReason)}<br><span style="opacity:.8">Was "${esc(STATUS_LABEL[c.statusBeforeRemoval] || c.statusBeforeRemoval)}" before removal</span></div>` : ""}
-          ${c.status === "completion_review" && c.completionReport ? `<div class="camp-note ok">Completion report sent ${timeAgo(c.completionReport.submittedAt)}${c.completionReport.round > 1 ? ` (attempt ${c.completionReport.round})` : ""}. Please verify it.</div>` : ""}
+          ${c.status === "completion_review" ? `<div class="camp-note info">Report sent under the old rules. The manager will finish this campaign.</div>` : ""}
           <div class="camp-actions">
             <button class="btn btn-light btn-sm" data-act="view" data-id="${c._id}">${META_ICONS.eye}Details</button>
             ${c.status === "completed" && c.completionReport ? `<button class="btn btn-light btn-sm" data-act="report" data-id="${c._id}">${NAV_ICONS.file}Report</button>` : ""}
@@ -115,6 +118,7 @@ grid.addEventListener("click", async (e) => {
   if (b.dataset.act === "view") {
     const modal = openModal(
       campaignDetailsHTML(c) +
+        `<small class="detail-label" style="margin-top:14px">Planned tasks</small><div id="planBox"><p class="muted" style="font-size:13px">Loading...</p></div>` +
         (c.status === "submitted"
           ? `<div class="modal-actions">
                <button class="btn btn-outline-danger" data-m="reject">${ICONS.x}Reject</button>
@@ -125,6 +129,16 @@ grid.addEventListener("click", async (e) => {
           : ""),
       { wide: true }
     );
+    // Req 27: the Admin sees the task plan before approving
+    api(`/campaigns/${c._id}/tasks/admin`)
+      .then((d) => {
+        const box = modal.querySelector("#planBox");
+        if (!box) return;
+        box.innerHTML = d.tasks.length
+          ? `<ul class="plan-list">${d.tasks.map((t) => `<li><div><strong>${esc(t.title)}</strong>${t.requiredSkill ? ` <span class="chip">${esc(t.requiredSkill)}</span>` : ""}<small>${esc(t.description || "")}</small></div><span class="muted">${priorityChip(t.priority)} Due ${formatDate(t.deadline)}</span></li>`).join("")}</ul>`
+          : `<p class="muted" style="font-size:13px">No tasks planned.</p>`;
+      })
+      .catch(() => {});
     modal.addEventListener("click", (ev) => {
       const m = ev.target.closest("[data-m]");
       if (!m) return;
@@ -217,7 +231,7 @@ async function purgeCampaign(c) {
   }
 }
 
-// ---------- Completion report review (Req 7, 2.7, 4.5) ----------
+// ---------- Completion report: read only (Req 7, 2.7, 4.5) ----------
 async function openReport(c) {
   const modal = openModal(`<h3>Completion report</h3><p>${esc(c.title)}</p><div class="ai-loading"><p>Loading the report...</p></div>`, { wide: true });
   const inner = modal.querySelector(".modal");
@@ -231,7 +245,6 @@ async function openReport(c) {
   const camp = data.campaign;
   const r = camp.completionReport;
   const m = camp.manager || {};
-  const waiting = camp.status === "completion_review";
 
   // If the numbers changed after the report was sent (e.g. an expense was edited), warn the Admin
   const a = r.stats || {}, b = data.liveStats || {};
@@ -240,7 +253,7 @@ async function openReport(c) {
   inner.innerHTML = `<button class="modal-x" aria-label="Close">${ICONS.x}</button>
     <h3>Completion report</h3>
     <p>${esc(camp.title)} · by ${esc(m.name || "the manager")}${m.organization ? " · " + esc(m.organization) : ""}</p>
-    <div class="rep-steps"><b>1. Manager wrote the report</b><b class="${waiting ? "on" : ""}">2. Admin verifies</b><b class="${camp.status === "completed" ? "on" : ""}">3. Completed</b></div>
+    <div class="camp-note info" style="margin-bottom:10px">Managers complete their campaigns themselves. This report is for you to read; no approval is needed.</div>
     ${changed.length ? `<div class="camp-note warn" style="margin-bottom:10px">Some numbers changed after the report was sent (${changed.join(", ")}). Current: ${b.tasksVerified}/${b.tasksTotal} tasks verified, ${formatMoney(b.spent)} spent.</div>` : ""}
     ${completionReportHTML(camp)}
     <small class="detail-label" style="margin-top:16px">Task proof (${data.tasks.length})</small>
@@ -252,13 +265,7 @@ async function openReport(c) {
           ${t.proof ? proofHTML(t.proof) : `<p class="muted" style="margin-top:8px;font-size:13px">No proof submitted.</p>`}
         </details>`).join("") : `<p class="muted" style="font-size:13px">This campaign had no tasks.</p>`}
     </div>
-    ${waiting ? `
-    <label for="revComment" style="margin-top:16px">Comment for the manager <span class="muted">(required when sending back)</span></label>
-    <textarea id="revComment" placeholder="e.g. Please add a group photo of the event and the attendance sheet"></textarea>
-    <div class="modal-actions">
-      <button class="btn btn-outline-danger" data-d="return">${ICONS.x}Send back</button>
-      <button class="btn btn-success" data-d="approve">${ICONS.check}Verify &amp; complete</button>
-    </div>` : ""}`;
+`;
 
   if (camp.status === "completed") {
     inner.insertAdjacentHTML("beforeend", `<small class="detail-label" style="margin-top:16px">Certificates issued</small><div id="certBox"><p class="muted" style="font-size:13px">Loading...</p></div>`);
@@ -282,33 +289,6 @@ async function openReport(c) {
     await fill();
     bindCertificateDownloads(box);
   }
-  if (!waiting) return;
-  inner.querySelectorAll("[data-d]").forEach((btn) =>
-    btn.addEventListener("click", async () => {
-      const decision = btn.dataset.d;
-      const comment = inner.querySelector("#revComment").value.trim();
-      if (decision === "return" && comment.length < 5) {
-        inner.querySelector("#revComment").focus();
-        return toast("Tell the manager what to fix", "error");
-      }
-      if (decision === "approve") {
-        const ok = await confirmDialog({ title: "Verify this report?", text: `"${camp.title}" will be marked as completed. Volunteers who did verified tasks will be able to get certificates.`, okText: "Verify & complete" });
-        if (!ok) return;
-      }
-      inner.querySelectorAll("[data-d]").forEach((x) => (x.disabled = true));
-      try {
-        const res = await api(`/campaigns/${camp._id}/completion/review`, { method: "PATCH", body: { decision, comment } });
-        toast(res.message);
-        modal.close();
-        currentTab = decision === "approve" ? "completed" : "active";
-        loadAlerts();
-        load();
-      } catch (err) {
-        toast(err.message, "error");
-        inner.querySelectorAll("[data-d]").forEach((x) => (x.disabled = false));
-      }
-    })
-  );
 }
 
 async function approve(c) {

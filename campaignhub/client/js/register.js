@@ -45,7 +45,7 @@ form.addEventListener("submit", async (e) => {
     showMessage(msg, data.message, "success");
     form.reset();
     toggleFields();
-    setTimeout(() => (window.location.href = "/index.html"), 2500);
+    setTimeout(() => (window.location.href = "/login.html"), 2500);
   } catch (err) {
     showMessage(msg, err.message);
   } finally {

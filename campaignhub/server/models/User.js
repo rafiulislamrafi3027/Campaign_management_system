@@ -22,6 +22,10 @@ const userSchema = new mongoose.Schema(
     location: { type: String, default: "" },
     avgRating: { type: Number, default: 0 },
 
+    // Managers: the monthly package is paid until this time (Req 24).
+    // When it passes, their campaigns are hidden from the website (Req 26).
+    packageExpiresAt: Date,
+
     // Forgot password: a 6-digit code (stored only as a hash) that expires after 10 minutes
     resetCodeHash: { type: String, select: false },
     resetCodeExpires: { type: Date, select: false },

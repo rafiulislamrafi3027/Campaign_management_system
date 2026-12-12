@@ -3,6 +3,7 @@
 
 const mongoose = require("mongoose");
 const Campaign = require("../models/Campaign");
+const { publicCampaignFilter } = require("../services/package");
 const Task = require("../models/Task");
 const Application = require("../models/Application");
 const Expense = require("../models/Expense");
@@ -183,7 +184,7 @@ async function recommendations(req, res) {
   try {
     const applied = await Application.find({ volunteer: user._id });
     const appliedIds = new Set(applied.map((a) => String(a.campaign)));
-    const campaigns = (await Campaign.find({ status: "active" }).populate("manager", "organization name")).filter((c) => !appliedIds.has(String(c._id)));
+    const campaigns = (await Campaign.find(await publicCampaignFilter()).populate("manager", "organization name")).filter((c) => !appliedIds.has(String(c._id)));
 
     const build = (list, source) =>
       list

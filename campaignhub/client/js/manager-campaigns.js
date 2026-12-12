@@ -9,17 +9,37 @@ const tabsEl = document.getElementById("tabs");
 const newBtn = document.getElementById("newBtn");
 newBtn.innerHTML = `${META_ICONS.plus}New campaign`;
 
-const TABS = ["all", "draft", "submitted", "approved", "active", "completion_review", "rejected", "completed", "removed"];
+// "completion_review" is an old state (reports no longer wait for the Admin); its tab shows only if one exists
+const ALL_TABS = ["all", "draft", "submitted", "approved", "active", "completion_review", "rejected", "completed", "removed"];
+let TABS = ALL_TABS.filter((t) => t !== "completion_review");
 let campaigns = [];
 let currentTab = "all";
+let pkg = null; // monthly package (Req 24)
+
+// Banner at the top: package status
+const pkgNote = document.createElement("div");
+document.querySelector(".content").prepend(pkgNote);
+function drawPackageNote() {
+  if (!pkg) return;
+  const live = campaigns.filter((c) => c.status === "active").length;
+  if (pkg.active) {
+    pkgNote.innerHTML = pkg.daysLeft <= 5
+      ? `<div class="pkg-note warn">${ICONS.clock}<span>Your monthly package ends on <b>${formatDate(pkg.expiresAt)}</b>. Renew it so your campaigns stay on the website.</span><a class="btn btn-primary btn-sm" href="/manager/package.html">Renew</a></div>`
+      : "";
+  } else {
+    pkgNote.innerHTML = `<div class="pkg-note bad">${ICONS.alert}<span>${pkg.expiresAt ? `Your monthly package ended on <b>${formatDate(pkg.expiresAt)}</b>.` : "You do not have a monthly package yet."} ${live ? `Your active campaigns are <b>hidden from the website</b>.` : "You can write drafts and plan tasks, but you need the package to send a campaign for approval."}</span><a class="btn btn-primary btn-sm" href="/manager/package.html">${pkg.expiresAt ? "Renew" : "Get package"} · ${formatMoney(pkg.price)}</a></div>`;
+  }
+}
 
 const CATEGORIES = ["Relief", "Education", "Health", "Environment", "Awareness", "Fundraising", "Other"];
 
 // ---------- Load & render ----------
 async function load() {
   try {
-    const data = await api("/campaigns/mine");
+    const [data, p] = await Promise.all([api("/campaigns/mine"), api("/payments/package")]);
     campaigns = data.campaigns;
+    pkg = p.package;
+    drawPackageNote();
     renderTabs();
     render();
   } catch (err) {
@@ -29,6 +49,7 @@ async function load() {
 
 function renderTabs() {
   const counts = countBy(campaigns);
+  TABS = ALL_TABS.filter((t) => t !== "completion_review" || campaigns.some((c) => c.status === "completion_review"));
   tabsEl.innerHTML = TABS.map(
     (t) => `<button class="tab ${t === currentTab ? "active" : ""}" data-tab="${t}">
               ${t === "all" ? "All" : STATUS_LABEL[t]} <span class="count">${counts[t] || 0}</span>
@@ -73,26 +94,38 @@ function cardHTML(c, i) {
   let note = "";
   let actions = "";
 
+  // Req 27: tasks are planned before the campaign is sent for approval
+  const taskLink = `<a class="btn btn-light btn-sm" href="/manager/tasks.html?campaign=${c._id}">${NAV_ICONS.tasks}${c.taskCount ? `Tasks (${c.taskCount})` : "Add tasks"}</a>`;
+  const planNote = c.taskCount
+    ? `<div class="camp-note ok">${c.taskCount} task${c.taskCount === 1 ? "" : "s"} planned. Ready to send for approval.</div>`
+    : `<div class="camp-note info"><strong>Step 2:</strong> add the tasks for this campaign before sending it for approval.</div>`;
+  // Req 36: the fundraising goal can still be changed after approval
+  const goalBtn = `<button class="btn btn-light btn-sm" data-act="goal" data-id="${c._id}">${META_ICONS.heart}${c.fundraisingGoal ? "Change goal" : "Add fundraising"}</button>`;
+  const submitBtn = (label) => `<button class="btn btn-primary btn-sm" data-act="submit" data-id="${c._id}" ${c.taskCount ? "" : 'disabled title="Add at least one task first"'}>${META_ICONS.send}${label}</button>`;
+
   switch (c.status) {
     case "draft":
+      note = planNote;
       actions = `
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${c._id}">${META_ICONS.edit}Edit</button>
         <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${c._id}">${META_ICONS.trash}Delete</button>
-        <button class="btn btn-primary btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Submit</button>`;
+        ${taskLink}
+        ${submitBtn("Submit")}`;
       break;
     case "rejected":
       note = `<div class="camp-note warn"><strong>Rejected:</strong> ${esc(c.rejectionReason)}</div>`;
       actions = `
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${c._id}">${META_ICONS.edit}Edit</button>
         <button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${c._id}">${META_ICONS.trash}Delete</button>
-        <button class="btn btn-primary btn-sm" data-act="submit" data-id="${c._id}">${META_ICONS.send}Resubmit</button>`;
+        ${taskLink}
+        ${submitBtn("Resubmit")}`;
       break;
     case "submitted":
       note = `<div class="camp-note info">Waiting for the Admin to review this campaign.</div>`;
       break;
     case "approved":
-      note = `<div class="camp-note ok">Approved! Make it active so volunteers can see it.</div>`;
-      actions = `<button class="btn btn-primary btn-sm" data-act="activate" data-id="${c._id}">${META_ICONS.rocket}Make active</button>`;
+      note = `<div class="camp-note ok">Approved! Make it active to show it on the website.</div>`;
+      actions = `${taskLink}${goalBtn}<button class="btn btn-primary btn-sm" data-act="activate" data-id="${c._id}">${META_ICONS.rocket}Make active</button>`;
       break;
     case "active": {
       const r = c.completionReport;
@@ -101,14 +134,15 @@ function cardHTML(c, i) {
         note = `<div class="camp-note warn"><strong>Admin sent the report back:</strong> ${esc(r.reviewComment)}</div>`;
         actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Fix &amp; resend report</button>`;
       } else {
-        if (ended) note = `<div class="camp-note info">This campaign ended on ${formatDate(c.endDate)}. Send the completion report to the Admin.</div>`;
-        actions = `<button class="btn ${ended ? "btn-primary" : "btn-light"} btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Completion report</button>`;
+        if (!c.onWebsite) note = `<div class="camp-note warn"><strong>Hidden from the website:</strong> your monthly package is not active. <a href="/manager/package.html">Renew</a></div>`;
+        if (ended) note = `<div class="camp-note info">This campaign ended on ${formatDate(c.endDate)}. Send the completion report to mark it completed.</div>`;
+        actions = `${goalBtn}<button class="btn ${ended ? "btn-primary" : "btn-light"} btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Completion report</button>`;
       }
       break;
     }
     case "completion_review":
-      note = `<div class="camp-note ok">Completion report sent. Waiting for the Admin to verify it.</div>`;
-      actions = `<button class="btn btn-light btn-sm" data-act="viewReport" data-id="${c._id}">${NAV_ICONS.file}View report</button>`;
+      note = `<div class="camp-note info">This report was sent before the new rules. Open it and send it again to mark the campaign completed.</div>`;
+      actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Finish campaign</button>`;
       break;
     case "completed":
       if (c.completionReport) actions = `<button class="btn btn-light btn-sm" data-act="viewReport" data-id="${c._id}">${NAV_ICONS.file}Report &amp; certificates</button>`;
@@ -128,6 +162,7 @@ function cardHTML(c, i) {
       <p class="camp-desc">${esc(c.description)}</p>
       ${campaignMeta(c)}
       ${skillChips(c.requiredSkills)}
+      ${["active", "completion_review", "completed"].includes(c.status) ? fundBarHTML(c.raised, c.fundraisingGoal, c.donors) : ""}
       ${note}
       <div class="camp-actions">
         <button class="btn btn-light btn-sm" data-act="view" data-id="${c._id}">${META_ICONS.eye}Details</button>
@@ -159,8 +194,11 @@ grid.addEventListener("click", async (e) => {
         act(b, () => api(`/campaigns/${c._id}/submit`, { method: "PATCH" }));
       break;
     case "activate":
-      if (await confirmDialog({ title: "Make campaign active?", text: "Verified volunteers will be able to see this campaign.", okText: "Make active" }))
+      if (await confirmDialog({ title: "Make campaign active?", text: "The campaign will be shown on the website. Verified volunteers can apply and people can donate.", okText: "Make active" }))
         act(b, () => api(`/campaigns/${c._id}/activate`, { method: "PATCH" }));
+      break;
+    case "goal":
+      openGoalForm(c);
       break;
     case "report":
       openReportForm(c);
@@ -178,6 +216,41 @@ grid.addEventListener("click", async (e) => {
 });
 
 // Runs an API action, shows a toast and reloads the list
+// ---------- Fundraising goal for an approved / active campaign (Req 36) ----------
+function openGoalForm(c) {
+  const modal = openModal(`
+    <h3>${c.fundraisingGoal ? "Change fundraising goal" : "Add fundraising"}</h3>
+    <p>${esc(c.title)} · people can donate online on the website while the campaign is live.${c.raised ? ` Raised so far: <b>${formatMoney(c.raised)}</b>.` : ""}</p>
+    <form id="goalForm">
+      <div class="field">
+        <label for="g_goal">Fundraising goal (৳)</label>
+        <input type="number" id="g_goal" min="0" max="10000000" step="1" value="${c.fundraisingGoal || ""}" placeholder="e.g. 20000" required />
+        <small class="muted">Use 0 to stop taking donations. Money already donated stays recorded.</small>
+      </div>
+      <div id="g_msg" class="msg"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-light" data-close>Cancel</button>
+        <button type="submit" class="btn btn-primary" id="g_save">Save goal</button>
+      </div>
+    </form>`);
+  modal.querySelector("[data-close]").addEventListener("click", () => modal.close());
+  modal.querySelector("#goalForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = modal.querySelector("#g_save");
+    btn.disabled = true;
+    try {
+      const data = await api(`/campaigns/${c._id}/goal`, { method: "PATCH", body: { fundraisingGoal: Number(modal.querySelector("#g_goal").value) } });
+      toast(data.message);
+      modal.close();
+      await load();
+    } catch (err) {
+      showMessage(modal.querySelector("#g_msg"), err.message);
+      btn.disabled = false;
+    }
+  });
+  modal.querySelector("#g_goal").focus();
+}
+
 async function act(button, fn) {
   button.disabled = true;
   try {
@@ -240,6 +313,11 @@ function openForm(c = null) {
           <input type="number" id="f_vol" min="0" placeholder="15" value="${esc(v("volunteersNeeded"))}" />
         </div>
         <div class="field">
+          <label for="f_goal">Fundraising goal (৳)</label>
+          <input type="number" id="f_goal" min="0" placeholder="0 = no online donations" value="${esc(v("fundraisingGoal") || "")}" />
+          <p class="hint">Money to raise online from the website</p>
+        </div>
+        <div class="field">
           <label for="f_skills">Required skills</label>
           <input id="f_skills" placeholder="Logistics, Social Media" value="${esc((v("requiredSkills", []) || []).join(", "))}" />
           <p class="hint">Separate with commas</p>
@@ -249,7 +327,9 @@ function openForm(c = null) {
       <div class="modal-actions">
         <button type="button" class="btn btn-light" data-close>Cancel</button>
         <button type="submit" class="btn btn-light" data-mode="draft">Save as draft</button>
-        <button type="submit" class="btn btn-primary" data-mode="submit">${META_ICONS.send}Save &amp; submit</button>
+        ${c && c.taskCount
+          ? `<button type="submit" class="btn btn-primary" data-mode="submit">${META_ICONS.send}Save &amp; submit</button>`
+          : `<button type="submit" class="btn btn-primary" data-mode="tasks">${NAV_ICONS.tasks}Save &amp; add tasks</button>`}
       </div>
     </form>`,
     { wide: true }
@@ -276,6 +356,7 @@ function openForm(c = null) {
       budget: val("#f_budget"),
       beneficiaries: val("#f_benef"),
       volunteersNeeded: val("#f_vol"),
+      fundraisingGoal: val("#f_goal") || 0,
       requiredSkills: val("#f_skills"),
     };
 
@@ -293,6 +374,10 @@ function openForm(c = null) {
         : await api("/campaigns", { method: "POST", body });
       c = saved.campaign; // if submitting fails, a retry updates this draft instead of creating a new one
 
+      if (mode === "tasks") {
+        window.location.href = `/manager/tasks.html?campaign=${saved.campaign._id}`;
+        return;
+      }
       if (mode === "submit") {
         await api(`/campaigns/${saved.campaign._id}/submit`, { method: "PATCH" });
         toast("Campaign submitted for Admin approval");
@@ -327,7 +412,8 @@ async function openReportForm(c) {
     return;
   }
   const { stats, openTasks } = data;
-  const old = c.completionReport && c.completionReport.status === "returned" ? c.completionReport : null;
+  // An earlier report (sent back by the Admin before, or left waiting under the old rules) fills the form
+  const old = c.completionReport && ["returned", "submitted"].includes(c.completionReport.status) ? c.completionReport : null;
   const inner = modal.querySelector(".modal");
 
   // Unfinished tasks block the report
@@ -349,9 +435,9 @@ async function openReportForm(c) {
   let files = [];
   inner.innerHTML = `<button class="modal-x" aria-label="Close">${ICONS.x}</button>
     <h3>Completion report</h3>
-    <p>${esc(c.title)} · the Admin will verify it before the campaign is marked completed.</p>
-    <div class="rep-steps"><b class="on">1. You write the report</b><b>2. Admin verifies</b><b>3. Completed</b></div>
-    ${old ? `<div class="camp-note warn" style="margin-bottom:12px"><strong>What the Admin asked you to fix:</strong> ${esc(old.reviewComment)}</div>` : ""}
+    <p>${esc(c.title)} · when you send it, the campaign is marked completed and certificates are issued.</p>
+    <div class="rep-steps"><b class="on">1. You write the report with proof</b><b>2. Completed &amp; certificates</b></div>
+    ${old && old.status === "returned" && old.reviewComment ? `<div class="camp-note warn" style="margin-bottom:12px"><strong>What the Admin asked you to fix:</strong> ${esc(old.reviewComment)}</div>` : ""}
     <small class="detail-label">Calculated by the system (you cannot change these)</small>
     ${completionStatsHTML(stats)}
     <div class="form-grid" style="margin-top:16px">
@@ -382,7 +468,7 @@ async function openReportForm(c) {
     <div id="rMsg" class="msg"></div>
     <div class="modal-actions">
       <button class="btn btn-light" data-close>Cancel</button>
-      <button class="btn btn-primary" id="rSend">${META_ICONS.send}Send to Admin</button>
+      <button class="btn btn-primary" id="rSend">${META_ICONS.send}Complete campaign</button>
     </div>`;
 
   const $ = (sel) => inner.querySelector(sel);
@@ -434,13 +520,13 @@ async function openReportForm(c) {
       });
       toast(res.message);
       modal.close();
-      currentTab = "completion_review";
+      currentTab = "completed";
       loadAlerts();
       load();
     } catch (err) {
       showMessage(msg, err.message);
       btn.disabled = false;
-      btn.innerHTML = `${META_ICONS.send}Send to Admin`;
+      btn.innerHTML = `${META_ICONS.send}Complete campaign`;
     }
   });
 }

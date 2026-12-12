@@ -9,6 +9,8 @@ const app = express();
 app.use(cors());
 // Proof files are sent as base64 inside JSON, so allow bigger bodies (5 files × 5 MB)
 app.use(express.json({ limit: "35mb" }));
+// SSLCommerz posts its answers as a normal HTML form
+app.use(express.urlencoded({ extended: false, limit: "100kb" }));
 
 // Basic security headers for every answer (NFR 25)
 app.use((req, res, next) => {
@@ -30,6 +32,8 @@ app.use("/api/alerts", require("./routes/alertRoutes"));
 app.use("/api/expenses", require("./routes/expenseRoutes"));
 app.use("/api/ai", require("./routes/aiRoutes"));
 app.use("/api/certificates", require("./routes/certificateRoutes"));
+app.use("/api/payments", require("./routes/paymentRoutes"));
+app.use("/api/public", require("./routes/publicRoutes"));
 
 // Uploaded files are private: they open only with a valid signed link (NFR 25)
 app.get("/uploads/:folder/:file", serveUpload);

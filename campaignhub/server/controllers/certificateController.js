@@ -51,7 +51,7 @@ async function issueCertificates(req, res) {
     const campaign = await Campaign.findById(req.params.id);
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
     if (campaign.status !== "completed" || !campaign.completionReport || campaign.completionReport.status !== "approved") {
-      return res.status(400).json({ message: "Certificates are issued only after the Admin verifies the completion report" });
+      return res.status(400).json({ message: "Certificates are issued after the campaign is completed" });
     }
     const issued = await issueForCampaign(campaign, req.user._id);
     if (issued) await logAction(req, "certificate.issue", { type: "Campaign", id: campaign._id, label: campaign.title }, `${issued} certificate(s) issued manually`);

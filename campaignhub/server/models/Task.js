@@ -4,6 +4,9 @@ const mongoose = require("mongoose");
 //   pending -> in_progress -> submitted -> completed
 //                                       -> revision_required -> in_progress -> submitted ...
 // Only the MANAGER can move a task to "completed".
+// Tasks are planned first (no volunteer) while the campaign is a draft; a campaign
+// cannot be sent for approval without at least one task. Volunteers are assigned
+// after the campaign is active.
 const STATUSES = ["pending", "in_progress", "submitted", "revision_required", "completed"];
 
 const fileSchema = new mongoose.Schema(
@@ -36,7 +39,8 @@ const taskSchema = new mongoose.Schema(
   {
     campaign: { type: mongoose.Schema.Types.ObjectId, ref: "Campaign", required: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // manager
-    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true }, // volunteer
+    // volunteer - empty while the campaign is being planned; assigned after it goes live
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
 
     title: { type: String, required: true, trim: true, maxlength: 120 },
     description: { type: String, trim: true, maxlength: 2000, default: "" },

@@ -55,6 +55,7 @@ const campaignSchema = new mongoose.Schema(
     startDate: { type: Date, required: true },
     endDate: { type: Date, required: true },
     budget: { type: Number, required: true, min: 0 },          // estimated / approved budget (BDT)
+    fundraisingGoal: { type: Number, default: 0, min: 0 },   // money to raise from online donations (0 = no fundraising)
     beneficiaries: { type: Number, default: 0, min: 0 },       // expected number of people helped
     volunteersNeeded: { type: Number, default: 0, min: 0 },
     requiredSkills: [{ type: String, trim: true }],

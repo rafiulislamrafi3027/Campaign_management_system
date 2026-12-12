@@ -7,6 +7,7 @@ const { completionStats } = require("../services/completion");
 const { saveProofFiles, FileError } = require("../services/saveFiles");
 const { issueForCampaign } = require("../services/certificates");
 const { logAction } = require("../services/audit");
+const { hasActivePackage, publicCampaignFilter, raisedFor } = require("../services/package");
 
 const EDITABLE = ["draft", "rejected"]; // Req 2.1: no editing after submit unless rejected
 
@@ -23,7 +24,7 @@ function pickFields(body) {
   ["title", "description", "category", "location"].forEach((f) => {
     if (body[f] !== undefined) data[f] = String(body[f]).trim();
   });
-  ["budget", "beneficiaries", "volunteersNeeded"].forEach((f) => {
+  ["budget", "beneficiaries", "volunteersNeeded", "fundraisingGoal"].forEach((f) => {
     if (body[f] !== undefined && body[f] !== "") data[f] = Number(body[f]);
   });
   ["startDate", "endDate"].forEach((f) => {
@@ -45,7 +46,7 @@ function validate(c, { forSubmit = false } = {}) {
   if (!c.endDate || isNaN(new Date(c.endDate))) return "A valid end date is required";
   if (new Date(c.endDate) < new Date(c.startDate)) return "End date cannot be before the start date";
   if (c.budget === undefined || isNaN(c.budget) || c.budget <= 0) return "Budget must be greater than 0";
-  for (const f of ["beneficiaries", "volunteersNeeded"]) {
+  for (const f of ["beneficiaries", "volunteersNeeded", "fundraisingGoal"]) {
     if (c[f] !== undefined && (isNaN(c[f]) || c[f] < 0)) return `${f} cannot be negative`;
   }
   if (forSubmit && new Date(c.startDate) < startOfToday()) {
@@ -83,7 +84,7 @@ async function createCampaign(req, res) {
 
     const campaign = await Campaign.create({ ...data, manager: req.user._id, status: "draft" });
     await logAction(req, "campaign.create", { type: "Campaign", id: campaign._id, label: campaign.title }, `Budget ৳${campaign.budget}`);
-    res.status(201).json({ message: "Campaign saved as draft", campaign });
+    res.status(201).json({ message: "Campaign saved as draft. Next, add its tasks on the Tasks page.", campaign });
   } catch (err) {
     serverError(res, err);
   }
@@ -92,7 +93,22 @@ async function createCampaign(req, res) {
 // GET /api/campaigns/mine  - the manager's own campaigns
 async function getMyCampaigns(req, res) {
   try {
-    const campaigns = await Campaign.find({ manager: req.user._id }).sort({ updatedAt: -1 });
+    const list = await Campaign.find({ manager: req.user._id }).sort({ updatedAt: -1 });
+    const ids = list.map((c) => c._id);
+    const [counts, money] = await Promise.all([
+      Task.aggregate([{ $match: { campaign: { $in: ids } } }, { $group: { _id: "$campaign", n: { $sum: 1 } } }]),
+      raisedFor(ids),
+    ]);
+    const tc = {};
+    counts.forEach((t) => (tc[String(t._id)] = t.n));
+    const live = hasActivePackage(req.user);
+    const campaigns = list.map((c) => ({
+      ...c.toObject(),
+      taskCount: tc[String(c._id)] || 0,
+      raised: (money[String(c._id)] || {}).raised || 0,
+      donors: (money[String(c._id)] || {}).donors || 0,
+      onWebsite: live && c.status === "active",
+    }));
     res.json({ campaigns });
   } catch (err) {
     serverError(res, err);
@@ -151,6 +167,16 @@ async function submitCampaign(req, res) {
     const error = validate(campaign, { forSubmit: true });
     if (error) return res.status(400).json({ message: error });
 
+    // Req 24: only managers with a running monthly package can publish campaigns
+    if (!hasActivePackage(req.user)) {
+      return res.status(402).json({ message: "Your monthly package is not active. Pay for the package first (Package page).", needPackage: true });
+    }
+    // Req 27: plan the work first - at least one task before the campaign is sent for approval
+    const taskCount = await Task.countDocuments({ campaign: campaign._id });
+    if (!taskCount) {
+      return res.status(400).json({ message: "Add at least one task to this campaign (Tasks page) before sending it for approval.", needTasks: true });
+    }
+
     campaign.status = "submitted";
     campaign.rejectionReason = "";
     campaign.submittedAt = new Date();
@@ -171,11 +197,41 @@ async function activateCampaign(req, res) {
     if (campaign.status !== "approved") {
       return res.status(400).json({ message: "Only approved campaigns can be made active" });
     }
+    if (!hasActivePackage(req.user)) {
+      return res.status(402).json({ message: "Your monthly package is not active. Pay for the package first (Package page).", needPackage: true });
+    }
     campaign.status = "active";
     campaign.activatedAt = new Date();
     await campaign.save();
     await logAction(req, "campaign.activate", { type: "Campaign", id: campaign._id, label: campaign.title });
-    res.json({ message: "Campaign is now active and visible to volunteers", campaign });
+    res.json({ message: "Campaign is now live on the website and visible to volunteers", campaign });
+  } catch (err) {
+    serverError(res, err);
+  }
+}
+
+// PATCH /api/campaigns/:id/goal   body: { fundraisingGoal }   (Req 36)
+// After approval the campaign cannot be edited, but the manager may still
+// add, change or remove (0) the fundraising goal while it is approved or active.
+async function updateGoal(req, res) {
+  try {
+    const campaign = await findOwn(req, res);
+    if (!campaign) return;
+    if (!["approved", "active"].includes(campaign.status)) {
+      return res.status(400).json({ message: "The fundraising goal can be changed here only for approved or active campaigns" });
+    }
+    const goal = Number(req.body.fundraisingGoal);
+    if (!Number.isInteger(goal) || goal < 0 || goal > 10000000) {
+      return res.status(400).json({ message: "Enter the goal in whole taka (0 to 1,00,00,000). Use 0 to stop taking donations" });
+    }
+    const before = campaign.fundraisingGoal || 0;
+    campaign.fundraisingGoal = goal;
+    await campaign.save();
+    await logAction(req, "campaign.goal", { type: "Campaign", id: campaign._id, label: campaign.title }, `Fundraising goal ৳${before} → ৳${goal}`);
+    res.json({
+      message: goal ? `Fundraising goal set to ৳${goal.toLocaleString("en-IN")}` : "Donations are turned off for this campaign",
+      campaign,
+    });
   } catch (err) {
     serverError(res, err);
   }
@@ -183,8 +239,9 @@ async function activateCampaign(req, res) {
 
 // =========================================================
 // COMPLETION REPORT (Req 7, 2.7, 4.5)
-// active --(Manager submits report)--> completion_review --(Admin approves)--> completed
-//                                                        --(Admin sends back)--> active
+// active --(Manager submits the report with proof)--> completed
+// No Admin approval is needed; the Admin can still open and read every report.
+// (Campaigns left in the old "completion_review" state can be finished the same way.)
 // =========================================================
 
 // GET /api/campaigns/:id/completion  - Manager: live statistics + open tasks before writing the report
@@ -205,7 +262,7 @@ async function submitCompletion(req, res) {
   try {
     const campaign = await findOwn(req, res);
     if (!campaign) return;
-    if (campaign.status !== "active") {
+    if (!["active", "completion_review"].includes(campaign.status)) {
       return res.status(400).json({ message: "A completion report can only be sent for an active campaign" });
     }
 
@@ -250,16 +307,29 @@ async function submitCompletion(req, res) {
       challenges,
       photos,
       stats,
-      status: "submitted",
+      status: "approved", // accepted at once - the manager completes the campaign
       submittedAt: new Date(),
       round: old && old.round ? old.round + 1 : 1,
       reviewComment: "",
     };
-    campaign.status = "completion_review";
+    campaign.status = "completed";
+    campaign.completedAt = new Date();
     await campaign.save();
 
-    await logAction(req, "campaign.report_submit", { type: "Campaign", id: campaign._id, label: campaign.title }, `Attempt ${campaign.completionReport.round} · ${campaign.completionReport.beneficiariesReached} people helped`);
-    res.json({ message: "Completion report sent. The Admin will verify it.", campaign });
+    // Req 14: certificates for every volunteer with at least one verified task
+    let certificates = 0;
+    try {
+      certificates = await issueForCampaign(campaign, req.user._id);
+    } catch (e) {
+      console.error("Certificate issue failed:", e.message); // the campaign is still completed
+    }
+
+    await logAction(req, "campaign.complete", { type: "Campaign", id: campaign._id, label: campaign.title }, `${campaign.completionReport.beneficiariesReached} people helped · ${certificates} certificate(s) issued`);
+    res.json({
+      message: `Campaign completed${certificates ? ` and ${certificates} certificate${certificates === 1 ? " was" : "s were"} issued` : ""}.`,
+      campaign,
+      certificates,
+    });
   } catch (err) {
     serverError(res, err);
   }
@@ -278,6 +348,19 @@ async function adminListCampaigns(req, res) {
       .populate("manager", "name email organization")
       .sort({ submittedAt: -1, updatedAt: -1 });
     res.json({ campaigns });
+  } catch (err) {
+    serverError(res, err);
+  }
+}
+
+// GET /api/campaigns/:id/tasks/admin  - the planned tasks, so the Admin can check the plan before approving (Req 27)
+async function adminCampaignTasks(req, res) {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
+    const tasks = await Task.find({ campaign: req.params.id }).populate("assignedTo", "name").sort({ deadline: 1 });
+    res.json({
+      tasks: tasks.map((t) => ({ _id: t._id, title: t.title, description: t.description, requiredSkill: t.requiredSkill, priority: t.priority, deadline: t.deadline, status: t.status, assignedTo: t.assignedTo ? t.assignedTo.name : "" })),
+    });
   } catch (err) {
     serverError(res, err);
   }
@@ -415,63 +498,6 @@ async function adminGetCompletion(req, res) {
   }
 }
 
-// PATCH /api/campaigns/:id/completion/review   body: { decision: "approve" | "return", comment }
-async function reviewCompletion(req, res) {
-  try {
-    const { decision } = req.body;
-    const comment = String(req.body.comment || "").trim();
-    if (!["approve", "return"].includes(decision)) return res.status(400).json({ message: "Decision must be approve or return" });
-    if (decision === "return" && comment.length < 5) {
-      return res.status(400).json({ message: "Tell the manager what to fix (at least 5 characters)" });
-    }
-    if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: "Campaign not found" });
-
-    const campaign = await Campaign.findById(req.params.id);
-    if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-    if (campaign.status !== "completion_review" || !campaign.completionReport) {
-      return res.status(400).json({ message: "This campaign is not waiting for completion review" });
-    }
-
-    const report = campaign.completionReport;
-    report.reviewComment = comment;
-    report.reviewedAt = new Date();
-    report.reviewedBy = req.user._id;
-
-    if (decision === "approve") {
-      report.status = "approved";
-      campaign.status = "completed";
-      campaign.completedAt = new Date();
-    } else {
-      report.status = "returned";
-      campaign.status = "active"; // the manager can fix things and send it again
-    }
-    campaign.markModified("completionReport");
-    await campaign.save();
-
-    // Req 14: certificates for every volunteer with at least one verified task
-    let certificates = 0;
-    if (decision === "approve") {
-      try {
-        certificates = await issueForCampaign(campaign, req.user._id);
-      } catch (e) {
-        console.error("Certificate issue failed:", e.message); // the campaign is still completed
-      }
-    }
-
-    await logAction(req, decision === "approve" ? "campaign.report_verify" : "campaign.report_return", { type: "Campaign", id: campaign._id, label: campaign.title }, decision === "approve" ? `${certificates} certificate(s) issued${comment ? ` · ${comment}` : ""}` : `Comment: ${comment}`);
-    res.json({
-      message:
-        decision === "approve"
-          ? `Report verified. The campaign is now completed${certificates ? ` and ${certificates} certificate${certificates === 1 ? " was" : "s were"} issued` : ""}.`
-          : "Report sent back to the manager",
-      campaign,
-      certificates,
-    });
-  } catch (err) {
-    serverError(res, err);
-  }
-}
-
 // =========================================================
 // VOLUNTEER (and everyone logged in)
 // =========================================================
@@ -479,7 +505,8 @@ async function reviewCompletion(req, res) {
 // GET /api/campaigns/active  - only active campaigns (Req 3.1)
 async function listActiveCampaigns(req, res) {
   try {
-    const campaigns = await Campaign.find({ status: "active" })
+    // Req 26: campaigns of managers whose package ended are not shown
+    const campaigns = await Campaign.find(await publicCampaignFilter())
       .populate("manager", "name organization")
       .sort({ startDate: 1 });
     res.json({ campaigns });
@@ -489,6 +516,7 @@ async function listActiveCampaigns(req, res) {
 }
 
 module.exports = {
+  updateGoal,
   createCampaign,
   getMyCampaigns,
   updateCampaign,
@@ -498,11 +526,12 @@ module.exports = {
   getCompletion,
   submitCompletion,
   adminGetCompletion,
-  reviewCompletion,
+  
   adminListCampaigns,
   reviewCampaign,
   removeCampaign,
   restoreCampaign,
   deleteCampaignPermanently,
   listActiveCampaigns,
+  adminCampaignTasks,
 };

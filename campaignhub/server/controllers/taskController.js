@@ -18,6 +18,10 @@ const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); retur
 const endOfDay = (x) => { const d = new Date(x); d.setHours(23, 59, 59, 999); return d; };
 const validId = (id) => mongoose.isValidObjectId(id);
 
+// Tasks can be planned while the campaign is a draft (or sent back), and after approval.
+// While the Admin is reviewing it ("submitted") or after it ended, tasks are locked.
+const PLANNING = ["draft", "rejected", "approved", "active"];
+
 // The manager's own campaign, or null
 async function ownCampaign(req, campaignId) {
   if (!validId(campaignId)) return null;
@@ -111,7 +115,7 @@ async function recommend(req, res) {
 // GET /api/tasks/manager  - tasks of all this manager's active/completed campaigns
 async function managerTasks(req, res) {
   try {
-    const campaigns = await Campaign.find({ manager: req.user._id, status: { $in: ["active", "completion_review", "completed"] } }).sort({ startDate: 1 });
+    const campaigns = await Campaign.find({ manager: req.user._id, status: { $ne: "removed" } }).sort({ startDate: 1 });
     const tasks = await Task.find({ campaign: { $in: campaigns.map((c) => c._id) } })
       .populate("assignedTo", VOLUNTEER_FIELDS)
       .populate("campaign", "title status startDate endDate requiredSkills")
@@ -141,26 +145,34 @@ async function createTask(req, res) {
   try {
     const campaign = await ownCampaign(req, req.body.campaign);
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
-    if (campaign.status !== "active") return res.status(400).json({ message: "Tasks can only be added to active campaigns" });
+    if (!PLANNING.includes(campaign.status)) {
+      return res.status(400).json({ message: campaign.status === "submitted" ? "The campaign is waiting for Admin approval. Tasks can be changed after the review." : "Tasks cannot be added to this campaign any more" });
+    }
 
     const data = pickTaskFields(req.body);
     const error = validateTask(data, campaign);
     if (error) return res.status(400).json({ message: error });
 
-    if (!validId(data.assignedTo)) return res.status(400).json({ message: "Choose a volunteer for this task" });
-    const ranked = await rankFor(campaign, data);
-    const pick = ranked.find((r) => String(r.volunteer._id) === String(data.assignedTo));
-    if (!pick) return res.status(400).json({ message: "You can only assign tasks to volunteers accepted in this campaign" });
+    // A volunteer can only be chosen once the campaign is live and has accepted volunteers
+    let pick = null;
+    if (data.assignedTo) {
+      if (campaign.status !== "active") return res.status(400).json({ message: "Volunteers can be assigned after the campaign is active" });
+      if (!validId(data.assignedTo)) return res.status(400).json({ message: "Choose a valid volunteer" });
+      const ranked = await rankFor(campaign, data);
+      pick = ranked.find((r) => String(r.volunteer._id) === String(data.assignedTo));
+      if (!pick) return res.status(400).json({ message: "You can only assign tasks to volunteers accepted in this campaign" });
+    }
 
     const task = await Task.create({
       ...data,
+      assignedTo: pick ? pick.volunteer._id : null,
       campaign: campaign._id,
       createdBy: req.user._id,
-      allocationScore: pick.score,
+      allocationScore: pick ? pick.score : 0,
     });
 
-    await logAction(req, "task.create", { type: "Task", id: task._id, label: task.title }, `${campaign.title} · assigned to ${pick.volunteer.name} (score ${pick.score})`);
-    res.status(201).json({ message: `Task assigned to ${pick.volunteer.name}`, task });
+    await logAction(req, "task.create", { type: "Task", id: task._id, label: task.title }, pick ? `${campaign.title} · assigned to ${pick.volunteer.name} (score ${pick.score})` : `${campaign.title} · planned (no volunteer yet)`);
+    res.status(201).json({ message: pick ? `Task assigned to ${pick.volunteer.name}` : "Task added", task });
   } catch (err) {
     serverError(res, err);
   }
@@ -188,7 +200,7 @@ async function updateTask(req, res) {
     if (!found) return;
     const { task, campaign } = found;
     if (task.status !== "pending") return res.status(400).json({ message: "Only tasks that have not been started can be edited" });
-    if (campaign.status !== "active") return res.status(400).json({ message: "The campaign is not active" });
+    if (!PLANNING.includes(campaign.status)) return res.status(400).json({ message: campaign.status === "submitted" ? "The campaign is waiting for Admin approval" : "This campaign's tasks can no longer be changed" });
 
     const data = pickTaskFields(req.body);
     const merged = { ...task.toObject(), ...data };
@@ -196,6 +208,8 @@ async function updateTask(req, res) {
     if (error) return res.status(400).json({ message: error });
 
     if (data.assignedTo && String(data.assignedTo) !== String(task.assignedTo)) {
+      if (campaign.status !== "active") return res.status(400).json({ message: "Volunteers can be assigned after the campaign is active" });
+      if (!validId(data.assignedTo)) return res.status(400).json({ message: "Choose a valid volunteer" });
       const ranked = await rankFor(campaign, merged);
       const pick = ranked.find((r) => String(r.volunteer._id) === String(data.assignedTo));
       if (!pick) return res.status(400).json({ message: "You can only assign tasks to volunteers accepted in this campaign" });
@@ -217,6 +231,7 @@ async function deleteTask(req, res) {
     const found = await ownTask(req, res);
     if (!found) return;
     if (found.task.status !== "pending") return res.status(400).json({ message: "Only tasks that have not been started can be deleted" });
+    if (!PLANNING.includes(found.campaign.status)) return res.status(400).json({ message: found.campaign.status === "submitted" ? "The campaign is waiting for Admin approval" : "This campaign's tasks can no longer be changed" });
     await found.task.deleteOne();
     await logAction(req, "task.delete", { type: "Task", id: found.task._id, label: found.task.title }, found.campaign ? found.campaign.title : "");
     res.json({ message: "Task deleted" });

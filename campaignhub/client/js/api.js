@@ -42,7 +42,7 @@ function logout() {
   localStorage.removeItem("token");
   localStorage.removeItem("user");
   localStorage.removeItem("ch_temp");
-  window.location.href = "/index.html";
+  window.location.href = "/login.html";
 }
 
 // Calls the backend and returns the JSON. Throws an Error with the server's message on failure.
@@ -122,7 +122,7 @@ function dashboardFor(role) {
 function requireRole(role) {
   const user = getUser();
   if (!getToken() || !user) {
-    window.location.href = "/index.html";
+    window.location.href = "/login.html";
     return null;
   }
   if (user.role !== role) {
@@ -222,6 +222,7 @@ function toInputDate(d) {
 
 // ---------- Sidebar (same on every dashboard page) ----------
 const NAV_ICONS = {
+  card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
   grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
   userCheck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg>',
   megaphone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>',
@@ -244,6 +245,7 @@ const NAV = {
       { key: "campaigns", text: "Campaign Approval", icon: "megaphone", href: "/admin/campaigns.html" },
       { key: "managers", text: "Managers", icon: "users", href: "/admin/managers.html" },
       { key: "budgets", text: "Budget Monitor", icon: "wallet", href: "/admin/budgets.html" },
+      { key: "payments", text: "Payments", icon: "card", href: "/admin/payments.html" },
       { key: "reports", text: "Reports", icon: "chart", href: "/admin/reports.html" },
       { key: "audit", text: "Audit Log", icon: "file", href: "/admin/audit.html" },
       { key: "profile", text: "My Profile", icon: "user", href: "/profile.html" },
@@ -257,6 +259,7 @@ const NAV = {
       { key: "applications", text: "Applications", icon: "users", href: "/manager/applications.html" },
       { key: "tasks", text: "Tasks", icon: "tasks", href: "/manager/tasks.html" },
       { key: "expenses", text: "Expenses", icon: "wallet", href: "/manager/expenses.html" },
+      { key: "package", text: "Package & Payments", icon: "card", href: "/manager/package.html" },
       { key: "profile", text: "My Profile", icon: "user", href: "/profile.html" },
     ],
   },
@@ -449,6 +452,20 @@ const META_ICONS = {
   eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
 };
 
+// Fundraising progress: "৳12,000 raised of ৳50,000" with a bar (Req 25)
+function fundBarHTML(raised, goal, donors) {
+  if (!goal) return "";
+  const pct = Math.min(100, Math.round(((raised || 0) / goal) * 100));
+  return `
+    <div class="fund">
+      <div class="fund-top"><b>${formatMoney(raised || 0)}</b><span>raised of ${formatMoney(goal)}</span></div>
+      <div class="fund-bar"><i style="width:${pct}%"></i></div>
+      <small>${pct}% of the goal${donors !== undefined ? ` · ${donors} donation${donors === 1 ? "" : "s"}` : ""}</small>
+    </div>`;
+}
+
+const PAY_METHOD = { bkash: "bKash", nagad: "Nagad", card: "Card", other: "Other (mobile banking)" };
+
 // The info rows used on every campaign card
 function campaignMeta(c) {
   return `
@@ -483,6 +500,8 @@ function campaignDetailsHTML(c) {
       <div><small>Beneficiaries</small><strong>${c.beneficiaries || 0} people</strong></div>
       <div><small>Volunteers needed</small><strong>${c.volunteersNeeded || 0}</strong></div>
       <div><small>Submitted</small><strong>${formatDate(c.submittedAt)}</strong></div>
+      ${c.fundraisingGoal ? `<div><small>Fundraising goal</small><strong>${formatMoney(c.fundraisingGoal)}</strong></div>` : ""}
+      ${c.taskCount !== undefined ? `<div><small>Tasks planned</small><strong>${c.taskCount}</strong></div>` : ""}
     </div>
     ${(c.requiredSkills || []).length ? `<small class="detail-label">Required skills</small>${skillChips(c.requiredSkills)}` : ""}
     ${c.rejectionReason ? `<div class="reason-box"><strong>Rejection reason:</strong> ${esc(c.rejectionReason)}</div>` : ""}
@@ -592,7 +611,7 @@ function readAsDataURL(file) {
 function requireLogin() {
   const user = getUser();
   if (!getToken() || !user) {
-    window.location.href = "/index.html";
+    window.location.href = "/login.html";
     return null;
   }
   return user;
@@ -731,7 +750,7 @@ function categoryBars(byCategory = {}) {
 }
 
 // ---------- Completion report (Req 7, 2.7, 4.5) ----------
-const REPORT_LABEL = { submitted: "Waiting for Admin", approved: "Verified by Admin", returned: "Sent back" };
+const REPORT_LABEL = { submitted: "Sent (old rules)", approved: "Campaign completed", returned: "Sent back" };
 
 // Number tiles made by the system (tasks, volunteers, rating, budget)
 function completionStatsHTML(st) {

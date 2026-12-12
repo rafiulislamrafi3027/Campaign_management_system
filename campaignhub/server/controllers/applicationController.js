@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Application = require("../models/Application");
 const Campaign = require("../models/Campaign");
+const { isPublic } = require("../services/package");
 const User = require("../models/User");
 const { logAction } = require("../services/audit");
 
@@ -23,6 +24,9 @@ async function apply(req, res) {
     if (!campaign) return res.status(404).json({ message: "Campaign not found" });
     if (campaign.status !== "active") {
       return res.status(400).json({ message: "You can only apply to active campaigns" });
+    }
+    if (!(await isPublic(campaign))) {
+      return res.status(400).json({ message: "This campaign is not open for applications right now" });
     }
 
     const existing = await Application.findOne({ volunteer: req.user._id, campaign: campaign._id });

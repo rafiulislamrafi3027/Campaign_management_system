@@ -38,7 +38,7 @@ function render(list) {
     grid.innerHTML = `
       <div class="empty-box" style="grid-column:1/-1">${NAV_ICONS.award}
         <h3>No certificates yet</h3>
-        <p>Join a campaign, finish your tasks with proof, and when the Admin verifies the campaign as completed your certificate appears here.</p>
+        <p>Join a campaign, finish your tasks with proof, and when the manager completes the campaign your certificate appears here.</p>
         <a class="btn btn-primary" href="/volunteer/campaigns.html">${NAV_ICONS.search}Browse campaigns</a>
       </div>`;
     return;

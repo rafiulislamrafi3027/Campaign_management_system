@@ -9,7 +9,7 @@
 <body>
   <div class="auth-page">
     <aside class="auth-hero">
-      <div class="logo">CampaignHub</div>
+      <a class="logo" href="/" title="Back to home">CampaignHub</a>
       <div class="hero-text">
         <h1>Join a campaign and help your community.</h1>
         <p>Sign up as a volunteer to find campaigns that match your skills, or as a manager to run your own.</p>
@@ -115,7 +115,8 @@
 
         <div id="msg" class="msg"></div>
 
-        <p class="switch">Already have an account? <a href="/index.html">Log in</a></p>
+        <p class="switch">Already have an account? <a href="/login.html">Log in</a></p>
+        <p class="switch back-home"><a href="/">&larr; Back to home</a></p>
       </div>
     </main>
   </div>
@@ -130,9 +131,29 @@
         select.dispatchEvent(new Event("change"));
       });
     });
-    // After the form is reset, select "Volunteer" again
+    // Coming from "Join as a volunteer" (?as=volunteer) or "Join as a manager" (?as=manager):
+    // that role is chosen and the other one is switched off. From "Sign up" both stay open.
+    const lockedRole = ["volunteer", "manager"].includes(new URLSearchParams(location.search).get("as"))
+      ? new URLSearchParams(location.search).get("as")
+      : null;
+    function pickRole(role) {
+      const radio = document.querySelector(`input[name="rolePick"][value="${role}"]`);
+      radio.checked = true;
+      radio.dispatchEvent(new Event("change"));
+    }
+    if (lockedRole) {
+      pickRole(lockedRole);
+      document.querySelectorAll('input[name="rolePick"]').forEach((radio) => {
+        if (radio.value !== lockedRole) {
+          radio.disabled = true;
+          radio.closest(".role-option").classList.add("disabled");
+          radio.closest(".role-option").title = "Open Sign up from the home page to choose this";
+        }
+      });
+    }
+    // After the form is reset, select the starting role again
     document.getElementById("registerForm").addEventListener("reset", () => {
-      setTimeout(() => (document.querySelector('input[name="rolePick"][value="volunteer"]').checked = true));
+      setTimeout(() => pickRole(lockedRole || "volunteer"));
     });
   </script>
   <script>

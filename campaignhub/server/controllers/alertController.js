@@ -9,6 +9,7 @@
 const Task = require("../models/Task");
 const Application = require("../models/Application");
 const Campaign = require("../models/Campaign");
+const { packageInfo } = require("../services/package");
 const User = require("../models/User");
 const Expense = require("../models/Expense");
 const Certificate = require("../models/Certificate");
@@ -125,6 +126,16 @@ async function managerAlerts(user) {
   const ids = campaigns.map((c) => c._id);
   const byId = Object.fromEntries(campaigns.map((c) => [String(c._id), c]));
 
+  // Monthly package (Req 24, 26): ended, or ending within 5 days
+  const pkg = packageInfo(user);
+  const liveCount = campaigns.filter((c) => c.status === "active").length;
+  if (!pkg.active && (user.packageExpiresAt || liveCount)) {
+    items.push({ type: "package", level: "danger", title: "Your monthly package has ended", text: liveCount ? `${plural(liveCount, "active campaign")} hidden from the website. Renew to show ${liveCount === 1 ? "it" : "them"} again.` : "Renew it to publish campaigns.", link: "/manager/package.html", at: user.packageExpiresAt || new Date() });
+  } else if (pkg.active && pkg.daysLeft <= 5) {
+    items.push({ type: "package", level: "warn", title: `Package ends in ${plural(pkg.daysLeft, "day")}`, text: "Renew now so your campaigns stay on the website.", link: "/manager/package.html", at: new Date() });
+  }
+  badges.package = pkg.active && pkg.daysLeft > 5 ? 0 : (!pkg.active && !user.packageExpiresAt && !liveCount ? 0 : 1);
+
   // Proof waiting for review
   const tasks = await Task.find({ campaign: { $in: ids } }).populate("assignedTo", "name");
   const toReview = tasks.filter((t) => t.status === "submitted");
@@ -174,13 +185,11 @@ async function managerAlerts(user) {
       items.push({ type: "report_returned", level: "warn", title: `Completion report sent back: ${c.title}`, text: rep.reviewComment ? `“${rep.reviewComment}” - fix and send again` : "Fix and send again", link: "/manager/campaigns.html", at: rep.reviewedAt });
     } else if (c.status === "active" && endOfDay(c.endDate) < today) {
       campaignBadge++;
-      items.push({ type: "report_due", level: "warn", title: `Campaign ended: ${c.title}`, text: `Ended ${fmt(c.endDate)} - send the completion report to the Admin`, link: "/manager/campaigns.html", at: c.endDate });
+      items.push({ type: "report_due", level: "warn", title: `Campaign ended: ${c.title}`, text: `Ended ${fmt(c.endDate)} - send the completion report to finish it`, link: "/manager/campaigns.html", at: c.endDate });
     }
     if (c.status === "completion_review") {
-      items.push({ type: "report_waiting", level: "info", title: `Report under review: ${c.title}`, text: "The Admin is checking your completion report.", link: "/manager/campaigns.html", at: rep && rep.submittedAt });
-    }
-    if (c.status === "completed" && rep && unseen(c.completedAt, user, "campaigns")) {
-      items.push({ type: "report_approved", level: "success", title: `Completed: ${c.title}`, text: rep.reviewComment ? `Admin verified the report - “${rep.reviewComment}”` : "The Admin verified your completion report.", link: "/manager/campaigns.html", at: c.completedAt });
+      campaignBadge++;
+      items.push({ type: "report_due", level: "warn", title: `Finish the campaign: ${c.title}`, text: "Send the completion report again to mark it completed.", link: "/manager/campaigns.html", at: rep && rep.submittedAt });
     }
     if (c.status === "removed" && unseen(c.removedAt, user, "campaigns")) {
       items.push({ type: "removed", level: "danger", title: `Removed by Admin: ${c.title}`, text: c.removalReason || "", link: "/manager/campaigns.html", at: c.removedAt });
@@ -214,11 +223,6 @@ async function adminAlerts() {
   if (waiting.length) {
     items.push({ type: "campaigns", level: "new", title: `${plural(waiting.length, "campaign")} waiting for approval`, text: waiting.slice(0, 3).map((c) => c.title).join(", ") + (waiting.length > 3 ? "…" : ""), link: "/admin/campaigns.html", at: waiting[0].submittedAt });
   }
-  // Completion reports waiting for verification (Req 7, 2.7, 4.5)
-  const reports = await Campaign.find({ status: "completion_review" }).populate("manager", "name");
-  if (reports.length) {
-    items.push({ type: "reports", level: "new", title: `${plural(reports.length, "completion report")} to verify`, text: reports.slice(0, 3).map((c) => c.title).join(", ") + (reports.length > 3 ? "…" : ""), link: "/admin/campaigns.html?tab=completion_review", at: reports[0].completionReport && reports[0].completionReport.submittedAt });
-  }
   // Campaigns over budget (Req 11: shown on the Admin dashboard too)
   const running = await Campaign.find({ status: { $in: ["approved", "active"] } }).populate("manager", "name");
   const budgets = await budgetStatus(running);
@@ -227,7 +231,7 @@ async function adminAlerts() {
     items.push({ type: "budget_exceeded", level: "danger", title: `Budget exceeded: ${c.title}`, text: `${c.manager ? c.manager.name + " · " : ""}${money(u.spent)} of ${money(u.budget)} (${u.rate}%)`, link: "/admin/budgets.html" });
   }
 
-  return { badges: { volunteers: pendingVols.length, campaigns: waiting.length + reports.length, budgets: over.length }, items };
+  return { badges: { volunteers: pendingVols.length, campaigns: waiting.length, budgets: over.length }, items };
 }
 
 // Most urgent first: danger, warn, new, success, info, muted - then newest first

@@ -133,7 +133,7 @@ function certificatePdf(cert, verifyUrl) {
 
   pdf.text(fmtDate(cert.issuedAt), 637, sigY - 10, { font: "Times-Italic", size: 15, color: ink, align: "center" });
   pdf.line(552, sigY, 722, sigY, { color: "#9a94b0", lineWidth: 0.8 });
-  pdf.text("Verified by CampaignHub Admin", 637, sigY + 15, { font: "Helvetica", size: 9.5, color: grey, align: "center" });
+  pdf.text("Issued through CampaignHub", 637, sigY + 15, { font: "Helvetica", size: 9.5, color: grey, align: "center" });
 
   // Seal
   pdf.circle(C, 470, 44, { fill: violet });
