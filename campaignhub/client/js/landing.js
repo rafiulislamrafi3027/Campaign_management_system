@@ -28,11 +28,12 @@ async function loadStats() {
     document.getElementById("stHelped").textContent = Number(s.peopleHelped).toLocaleString("en-IN");
     // Until the first donation arrives, show finished campaigns instead of "৳0"
     if (s.raised > 0) {
-      document.getElementById("stRaised").textContent = formatMoney(s.raised);
+      document.getElementById("stRaised").textContent = Number(s.raised).toLocaleString("en-IN"); // the ৳ sign is the icon
       document.getElementById("stRaisedLabel").textContent = "Raised online";
     } else {
       document.getElementById("stRaised").textContent = s.completedCampaigns;
       document.getElementById("stRaisedLabel").textContent = "Campaigns completed";
+      document.getElementById("stRaisedIco").innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
     }
     document.getElementById("priceTag").innerHTML = `${formatMoney(s.package.price)}<span> / ${s.package.days} days</span>`;
     document.querySelectorAll(".step-price").forEach((el) => (el.textContent = formatMoney(s.package.price)));
@@ -53,14 +54,16 @@ function renderContact() {
 }
 
 // ---------- Completed campaigns (what has already been done) ----------
+const DONE_FIRST = 3; // how many are shown before "See all"
 async function loadCompleted() {
   try {
     const data = await api("/public/completed");
     if (!data.campaigns.length) return; // section stays hidden
+    // First 3 are shown; "See all" opens the rest (Req 33)
     document.getElementById("doneGrid").innerHTML = data.campaigns
       .map(
-        (c) => `
-      <article class="camp-card done-card" data-cat="${esc(c.category)}">
+        (c, i) => `
+      <article class="camp-card done-card${i >= DONE_FIRST ? " hidden more-done" : ""}" data-cat="${esc(c.category)}">
         <div class="camp-top">
           <span class="cat-tag">${esc(c.category)}</span>
           <span class="badge completed">Completed</span>
@@ -81,6 +84,18 @@ async function loadCompleted() {
       </article>`
       )
       .join("");
+    const moreBtn = document.getElementById("doneMore");
+    if (data.campaigns.length > DONE_FIRST) {
+      moreBtn.classList.remove("hidden");
+      moreBtn.textContent = `See all completed campaigns (${data.campaigns.length})`;
+      let open = false;
+      moreBtn.onclick = () => {
+        open = !open;
+        document.querySelectorAll(".more-done").forEach((card) => card.classList.toggle("hidden", !open));
+        moreBtn.textContent = open ? "Show less" : `See all completed campaigns (${data.campaigns.length})`;
+        if (!open) document.getElementById("done").scrollIntoView({ behavior: "smooth" });
+      };
+    }
     document.getElementById("done").classList.remove("hidden");
   } catch (e) {
     /* optional section */

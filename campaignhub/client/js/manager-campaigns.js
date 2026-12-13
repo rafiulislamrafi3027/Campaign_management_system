@@ -135,7 +135,7 @@ function cardHTML(c, i) {
         actions = `<button class="btn btn-primary btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Fix &amp; resend report</button>`;
       } else {
         if (!c.onWebsite) note = `<div class="camp-note warn"><strong>Hidden from the website:</strong> your monthly package is not active. <a href="/manager/package.html">Renew</a></div>`;
-        if (ended) note = `<div class="camp-note info">This campaign ended on ${formatDate(c.endDate)}. Send the completion report to mark it completed.</div>`;
+        if (ended) note = `<div class="camp-note info">This campaign ended on ${formatDate(c.endDate)}, so it is no longer shown on the website. Send the completion report to mark it completed.</div>`;
         actions = `${goalBtn}<button class="btn ${ended ? "btn-primary" : "btn-light"} btn-sm" data-act="report" data-id="${c._id}">${META_ICONS.flag}Completion report</button>`;
       }
       break;
