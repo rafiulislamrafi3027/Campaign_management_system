@@ -36,15 +36,20 @@ async function activeManagerIds() {
   return list.map((u) => u._id);
 }
 
-// Filter for campaigns the public and volunteers may see:
-// active campaigns of managers with a running package (when the package ends, they disappear)
+// A campaign stays on the website until the end of its last day.
+// After that it is hidden until the manager sends the completion report.
+const endCutoff = () => new Date(Date.now() - DAY);
+const hasEnded = (campaign) => !!campaign && !!campaign.endDate && new Date(campaign.endDate) < endCutoff();
+
+// Filter for campaigns the public and volunteers may see (Req 26, 39, 41):
+// active campaigns, not past their end date, of managers with a running package
 async function publicCampaignFilter(extra = {}) {
-  return { ...extra, status: "active", manager: { $in: await activeManagerIds() } };
+  return { ...extra, status: "active", endDate: { $gte: endCutoff() }, manager: { $in: await activeManagerIds() } };
 }
 
 // Is this campaign visible on the website right now?
 async function isPublic(campaign) {
-  if (!campaign || campaign.status !== "active") return false;
+  if (!campaign || campaign.status !== "active" || hasEnded(campaign)) return false;
   const manager = await User.findById(campaign.manager).select("packageExpiresAt status role");
   return !!manager && manager.status === "approved" && hasActivePackage(manager);
 }
@@ -61,4 +66,4 @@ async function raisedFor(campaignIds) {
   return out;
 }
 
-module.exports = { PACKAGE, DAY, hasActivePackage, packageInfo, activeManagerIds, publicCampaignFilter, isPublic, raisedFor };
+module.exports = { PACKAGE, DAY, hasEnded, hasActivePackage, packageInfo, activeManagerIds, publicCampaignFilter, isPublic, raisedFor };

@@ -39,12 +39,14 @@ function publicCampaign(c, money = {}, extra = {}) {
 // GET /api/public/stats
 async function stats(req, res) {
   try {
-    const [live, completed, volunteers, raisedRows] = await Promise.all([
+    let [live, completed, volunteers, raisedRows] = await Promise.all([
       Campaign.countDocuments(await publicCampaignFilter()),
-      Campaign.find({ status: "completed" }).select("completionReport.beneficiariesReached"),
+      Campaign.find({ status: "completed" }).select("completionReport"),
       User.countDocuments({ role: "volunteer", status: "approved" }),
       Payment.aggregate([{ $match: { type: "donation", status: "paid" } }, { $group: { _id: null, total: { $sum: "$amount" } } }]),
     ]);
+    // Only campaigns with a completion report count as proven work (Req 33)
+    completed = completed.filter(hasReport);
     const helped = completed.reduce((s, c) => s + ((c.completionReport && c.completionReport.beneficiariesReached) || 0), 0);
     res.json({
       liveCampaigns: live,
@@ -76,14 +78,20 @@ async function listCampaigns(req, res) {
   }
 }
 
+// A completed campaign counts publicly only if its manager sent a completion report
+const hasReport = (c) => !!(c.completionReport && c.completionReport.summary);
+
 // GET /api/public/completed  - finished campaigns and what they achieved (Req 23)
 // Shown whatever the manager's package: it is the history of work already done.
 async function listCompleted(req, res) {
   try {
-    const campaigns = await Campaign.find({ status: "completed" })
-      .populate("manager", "name organization")
-      .sort({ completedAt: -1, endDate: -1 })
-      .limit(6);
+    // Newest first; campaigns without a completion report are left out (nothing to prove)
+    const campaigns = (
+      await Campaign.find({ status: "completed" })
+        .populate("manager", "name organization")
+        .sort({ completedAt: -1, endDate: -1 })
+        .limit(100)
+    ).filter(hasReport);
     const money = await raisedFor(campaigns.map((c) => c._id));
     res.json({
       campaigns: campaigns.map((c) => {

@@ -7,7 +7,7 @@ const { completionStats } = require("../services/completion");
 const { saveProofFiles, FileError } = require("../services/saveFiles");
 const { issueForCampaign } = require("../services/certificates");
 const { logAction } = require("../services/audit");
-const { hasActivePackage, publicCampaignFilter, raisedFor } = require("../services/package");
+const { hasEnded, hasActivePackage, publicCampaignFilter, raisedFor } = require("../services/package");
 
 const EDITABLE = ["draft", "rejected"]; // Req 2.1: no editing after submit unless rejected
 
@@ -107,7 +107,7 @@ async function getMyCampaigns(req, res) {
       taskCount: tc[String(c._id)] || 0,
       raised: (money[String(c._id)] || {}).raised || 0,
       donors: (money[String(c._id)] || {}).donors || 0,
-      onWebsite: live && c.status === "active",
+      onWebsite: live && c.status === "active" && !hasEnded(c),
     }));
     res.json({ campaigns });
   } catch (err) {
